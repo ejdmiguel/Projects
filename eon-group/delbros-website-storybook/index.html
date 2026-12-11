@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delbros Website Storybook</title>
+<meta name="claude:search" content="A developer docs style component explorer for the Delbros Website Storybook hex shape system, styled in a deep red-to-orange gradient with soft glows and a dot grid. Pick a component in the rounded gradient sidebar, read its intro and specs, change its controls and watch the live preview, then copy the HTML and CSS. Works like a Storybook or a component documentation site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@300;400;600;700&family=Work+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style id="hex-src">
+/* =====================================================================
+   Delbros Website Storybook · Hex shape system
+   Source: Figma "Delbros Website 2026" › 02 · Components
+   ---------------------------------------------------------------------
+   WHY THIS WORKS
+   Every corner is cut with a FIXED px value (--cut), never a %.
+   The shape is drawn with clip-path: polygon() + calc(100% - var(--cut)),
+   so when content makes the element taller or wider, only the straight
+   edges grow. The 45° corner cuts (and the button points) stay identical.
+   Borders are a separate "ring" layer (polygon with evenodd + an inner
+   path offset by the border width), so the stroke follows the cut corners
+   instead of being clipped off, and the inside stays transparent.
+   Support: clip-path polygon (evenodd) — all evergreen browsers.
+   ===================================================================== */
+
+/* Lets --cut animate (rectangle → hex on the button). Optional:
+   browsers without @property simply switch shape without the tween. */
+@property --cut {
+  syntax: "<length>";
+  inherits: true;   /* pseudo-element rings read the parent value */
+  initial-value: 0px;
+}
+
+:root {
+  /* Brand tokens (Figma variables) */
+  --blue-950: #000305;
+  --blue-800: #011321;
+  --blue-700: #022c4e;
+  --blue-600: #01467d;
+  --blue-500: #005fab;
+  --blue-200: #36a4ff;
+  --gray-100: #98a0b2;
+  --white: #ffffff;
+
+  /* Corner-cut tokens (45° chamfer, px). Figma frames were scaled, so their
+     corners drift (e.g. 25×18 vs 26×26); these normalise them. */
+  --cut-xs: 16px;  /* xs-mobile BU cards (235px)            */
+  --cut-sm: 20px;  /* mobile BU sub-page hero cards           */
+  --cut-acc: 24px; /* accordion.hex (footer)                  */
+  --cut-md: 28px;  /* card--hex, card--hex-vert-md, mobile BU */
+  --cut-lg: 36px;  /* card--hex-vert-lg, card--hex-horz-*     */
+  --cut-xl: 40px;  /* card--hex-filled desktop (583px)        */
+  --cut-2xl: 64px; /* BU sub-page floating container (1241px) */
+}
+
+/* ---------------------------------------------------------------------
+   1. CHAMFER (8-point "hex" with cut corners)
+   Used by: .card--hex, .card--hex-vert-*, .card--hex-horz-*,
+            .card--hex-filled, .accordion--hex, .hex-container
+   --------------------------------------------------------------------- */
+.hex, .btn--hex, .btn--hex-icon { box-sizing: border-box; }
+
+.hex {
+  --cut: var(--cut-md);
+  --bw: 2px;                       /* border width; 0px = no border      */
+  --hex-fill: transparent;         /* background inside the shape        */
+  --hex-stroke: var(--white);      /* border colour                      */
+  --k: calc(var(--bw) * 0.4142);   /* bw·tan(22.5°): keeps stroke even on the 45° cut */
+
+  position: relative;
+  isolation: isolate;
+  background: var(--hex-fill);
+  clip-path: polygon(
+    var(--cut) 0, calc(100% - var(--cut)) 0,
+    100% var(--cut), 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%,
+    0 calc(100% - var(--cut)), 0 var(--cut)
+  );
+}
+
+/* Border ring: outer path, then inner path inset by --bw (evenodd = hole) */
+.hex::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--hex-stroke);
+  clip-path: polygon(evenodd,
+    /* outer */
+    var(--cut) 0, calc(100% - var(--cut)) 0,
+    100% var(--cut), 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%,
+    0 calc(100% - var(--cut)), 0 var(--cut), var(--cut) 0,
+    /* inner */
+    calc(var(--cut) + var(--k)) var(--bw),
+    calc(var(--bw)) calc(var(--cut) + var(--k)),
+    calc(var(--bw)) calc(100% - var(--cut) - var(--k)),
+    calc(var(--cut) + var(--k)) calc(100% - var(--bw)),
+    calc(100% - var(--cut) - var(--k)) calc(100% - var(--bw)),
+    calc(100% - var(--bw)) calc(100% - var(--cut) - var(--k)),
+    calc(100% - var(--bw)) calc(var(--cut) + var(--k)),
+    calc(100% - var(--cut) - var(--k)) var(--bw),
+    calc(var(--cut) + var(--k)) var(--bw)
+  );
+}
+
+/* Media inside a hex (image / video) fills and is clipped by the parent */
+.hex > .hex__media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Overlay for hover tints / gradients */
+.hex > .hex__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transition: opacity .3s ease, background .3s ease;
+}
+.hex > .hex__body { position: relative; z-index: 1; }
+
+/* RULE: keep padding >= --cut so text never runs into a cut corner. */
+
+/* ---- 1a. Image hex card (card.card--hex) ---------------------------- */
+.card--hex {
+  --cut: var(--cut-md);            /* 28px */
+  --bw: 1.5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 334px;
+  padding: 32px;
+  color: var(--white);
+}
+.card--hex .hex__overlay { background: linear-gradient(0deg, var(--blue-950) 0%, rgba(0,3,5,0) 100%); }
+.card--hex:hover .hex__overlay,
+.card--hex:focus-within .hex__overlay { background: linear-gradient(0deg, var(--blue-800) 0%, rgba(0,95,171,.10) 100%); }
+
+/* ---- 1b. Card variants (card › .card--hex-vert / -horz) ------------- */
+.card--hex-vert-md { --cut: var(--cut-md); --bw: 2px; padding: 64px; }
+.card--hex-vert-lg { --cut: var(--cut-lg); --bw: 2px; padding: 64px; }
+.card--hex-horz-sm,
+.card--hex-horz-md { --cut: var(--cut-lg); --bw: 2px; padding: 48px; }
+[class*="card--hex-vert"] .hex__overlay,
+[class*="card--hex-horz"] .hex__overlay { background: #042540; opacity: 0; }
+[class*="card--hex-vert"]:hover .hex__overlay,
+[class*="card--hex-horz"]:hover .hex__overlay { opacity: .8; }
+
+/* ---- 1c. Business-unit filled card (card.card--hex-filled) ---------- */
+.card--hex-filled {
+  --cut: var(--cut-md);            /* mobile 358px                       */
+  --bw: 2px;
+  --hex-fill: var(--bu-color, var(--blue-500));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px;
+  color: var(--white);
+}
+.card--hex-filled .card__title { font: 700 28px/1.3 "Work Sans", sans-serif; margin: 0; }
+@media (max-width: 389px) {
+  .card--hex-filled { --cut: var(--cut-xs); padding: 20px; }
+  .card--hex-filled .card__title { font-size: 20px; }
+}
+@media (min-width: 1330px) {
+  .card--hex-filled { --cut: var(--cut-xl); padding: 48px; }
+  .card--hex-filled .card__title { font-size: 44px; }
+}
+/* BU hover colour per type (sampled from Figma renders; confirm in Figma) */
+.card--hex-filled[data-bu="logi-transpo"] { --bu-color: #005fab; }
+.card--hex-filled[data-bu="agriculture"]  { --bu-color: #8ce2d0; }
+.card--hex-filled[data-bu="climate"]      { --bu-color: #00936d; }
+.card--hex-filled[data-bu="technology"]   { --bu-color: #41b6e6; }
+.card--hex-filled[data-bu="investment"]   { --bu-color: #8986d2; }
+.card--hex-filled[data-bu="real-estate"]  { --bu-color: #2ad1c9; }
+
+/* ---- 1d. Footer accordion (accordion.hex) --------------------------- */
+.accordion--hex {
+  --cut: var(--cut-acc);           /* 24px, same when collapsed or open  */
+  --bw: 1.5px;
+  padding: 36px 32px;
+  color: var(--white);
+}
+.accordion--hex > summary {
+  display: flex; justify-content: space-between; align-items: center;
+  list-style: none; cursor: pointer;
+  font: 400 16px/1.4 "Work Sans", sans-serif;
+}
+.accordion--hex > summary::-webkit-details-marker { display: none; }
+.accordion--hex .accordion__caret { width: 20px; height: 20px; transition: transform .25s; }
+.accordion--hex[open] .accordion__caret { transform: rotate(180deg); }
+.accordion--hex .accordion__panel {
+  display: grid; gap: 24px; padding-top: 16px;
+  font: 400 14px/1.4 "Work Sans", sans-serif;
+}
+
+/* ---- 1e. BU sub-page floating container (.card__body--float) -------- */
+.hex-container {
+  --cut: var(--cut-2xl);           /* 64px desktop                       */
+  --bw: 0px;                       /* filled, no stroke                  */
+  --hex-fill: var(--white);
+  padding: 64px;                   /* content 1117px inside 1241px       */
+  color: var(--blue-950);
+}
+@media (max-width: 833px) {
+  .hex-container { --cut: var(--cut-sm); padding: 32px 20px; }
+}
+
+/* ---------------------------------------------------------------------
+   2. POINTED HEX BUTTON (.btn--hex)
+   Default = rectangle outline. Hover/Active = hex with side points.
+   Height is fixed per size, width follows the label; the side points use
+   a fixed px depth, so long labels never stretch the angle.
+   --------------------------------------------------------------------- */
+.btn--hex {
+  --cut: 0px;                      /* 0 = rectangle (Default)            */
+  --cut-on: 14px;                  /* point depth on hover/active        */
+  --bw: 1px;
+  --btn-fg: var(--blue-950);
+  --btn-bg: transparent;
+  --btn-stroke: var(--blue-950);
+
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 57px;
+  padding: 0 24px;
+  white-space: nowrap;             /* keep one line = fixed height      */
+  border: 0;
+  cursor: pointer;
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  font: 400 18px/1.4 "Work Sans", sans-serif;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%,
+                     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  transition: --cut .25s ease, background-color .25s ease, color .25s ease;
+}
+/* ring: inner offsets = bw/cos(a) at the points, bw·(1/cos a − tan a) at the corners
+   (a ≈ 27–34° for these sizes → 1.15 and 0.6) */
+.btn--hex::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--btn-stroke);
+  clip-path: polygon(evenodd,
+    var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%,
+    calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%, var(--cut) 0,
+    calc(var(--cut) + var(--bw) * 0.6) var(--bw),
+    calc(var(--bw) * 1.15) 50%,
+    calc(var(--cut) + var(--bw) * 0.6) calc(100% - var(--bw)),
+    calc(100% - var(--cut) - var(--bw) * 0.6) calc(100% - var(--bw)),
+    calc(100% - var(--bw) * 1.15) 50%,
+    calc(100% - var(--cut) - var(--bw) * 0.6) var(--bw),
+    calc(var(--cut) + var(--bw) * 0.6) var(--bw)
+  );
+}
+/* Variants (declared before states so states win) */
+.btn--hex.btn--filled   { --btn-bg: var(--white); }
+.btn--hex.btn--inverted { --btn-fg: var(--white); --btn-stroke: var(--white); }
+
+.btn--hex:hover,
+.btn--hex:focus-visible {
+  --cut: var(--cut-on);
+  --btn-bg: var(--blue-500);
+  --btn-fg: var(--white);
+  --btn-stroke: var(--white);
+  outline: none;
+}
+.btn--hex:active,
+.btn--hex.is-active {
+  --cut: var(--cut-on);
+  --btn-bg: var(--white);
+  --btn-fg: var(--blue-500);
+  --btn-stroke: var(--blue-500);
+}
+
+.btn--hex.btn--md { height: 46px; padding: 0 24px; font-size: 16px; --cut-on: 14px; }
+.btn--hex.btn--sm { height: 32px; padding: 0 16px; font-size: 14px; --cut-on: 11px; }
+
+/* ---------------------------------------------------------------------
+   3. HEX ICON BUTTON (pagination arrows, social links)
+   Regular pointy-top hexagon; square box so % points never distort.
+   --------------------------------------------------------------------- */
+.btn--hex-icon {
+  --size: 48px;                    /* 40px for social links              */
+  --bw: 1px;
+  --btn-stroke: var(--white);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--size);
+  aspect-ratio: 1;
+  color: var(--white);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.btn--hex-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--btn-stroke);
+  clip-path: polygon(evenodd,
+    50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 50% 0,
+    50% calc(var(--bw) * 1.12), calc(100% - var(--bw)) calc(25% + var(--bw) * .5),
+    calc(100% - var(--bw)) calc(75% - var(--bw) * .5), 50% calc(100% - var(--bw) * 1.12),
+    var(--bw) calc(75% - var(--bw) * .5), var(--bw) calc(25% + var(--bw) * .5),
+    50% calc(var(--bw) * 1.12));
+}
+.btn--hex-icon:hover { background: var(--blue-500); }
+.btn--hex-icon--sm { --size: 40px; }
+
+</style>
+<style id="cmp-src">
+/* =====================================================================
+   Delbros Website · Components (everything that is not a hex shape)
+   Source: Figma "Delbros Website 2026" › 02 · Components (node 6655:35773)
+   Load AFTER delbros-hex.css: brand tokens (--blue-*, --white…) and the
+   hex shapes (cards, btn--hex, accordion--hex) live there.
+   Faded components (desktop Our Impact / News mega menus) are not included.
+   ===================================================================== */
+
+/* @section tokens */
+:root {
+  --font: "Work Sans", system-ui, sans-serif;
+  --blue-50: #92ceff;
+  --blue-400: #0078d9;
+  --gray-50: #b1b8c7;
+  --gray-200: #7f899d;
+  --gray-700: #2b2c2f;
+  --gray-800: #1e1f20;
+  --primary-gray-300: #d2d5da;   /* switch off track (not in the Brand ramps) */
+  --ocean-100: #dee6f8;
+  --ocean-200: #b9c9ef;
+  --shadow-2: 0 2px 4px #2727271a; /* Drop Shadow/2 */
+  --bp-mobile: 833px;            /* below this: mobile layouts */
+}
+
+/* @section type */
+/* Work Sans throughout. Headers Bold 120%, Display Regular 120%,
+   Paragraph / Caption / Label Regular 140%. Letter-spacing 0. */
+.h1 { font: 700 60px/1.2 var(--font); }
+.h2 { font: 700 48px/1.2 var(--font); }
+.h3 { font: 700 44px/1.2 var(--font); }
+.h4 { font: 700 40px/1.2 var(--font); }
+.h5 { font: 700 32px/1.2 var(--font); }
+.h6 { font: 700 28px/1.2 var(--font); }
+.display-1 { font: 400 60px/1.2 var(--font); }
+.display-2 { font: 400 54px/1.2 var(--font); }
+.display-3 { font: 400 48px/1.2 var(--font); }
+.display-4 { font: 400 44px/1.2 var(--font); }
+.display-5 { font: 400 40px/1.2 var(--font); }
+.p-xl { font: 400 20px/1.4 var(--font); }
+.p-lg { font: 400 18px/1.4 var(--font); }
+.p-md { font: 400 16px/1.4 var(--font); }
+.p-sm { font: 400 14px/1.4 var(--font); }
+.article .p-xl { font-size: 22px; }   /* article paragraphs run one step larger */
+.article .p-lg { font-size: 20px; }
+.article .p-md { font-size: 18px; }
+.article .p-sm { font-size: 16px; }
+.caption-lg { font: 400 16px/1.4 var(--font); }
+.caption-md { font: 400 14px/1.4 var(--font); }
+.caption-sm { font: 400 12px/1.4 var(--font); }
+.label-lg { font: 400 18px/1.4 var(--font); }
+.label-md { font: 400 16px/1.4 var(--font); }
+.label-sm { font: 400 14px/1.4 var(--font); }
+@media (max-width: 833px) {
+  .h5 { font-size: 28px; }
+  .h6 { font-size: 14px; }
+}
+
+/* @section menu-link */
+/* navbar__menu-link: label + optional 12px caret. Used in navbar, mega menus. */
+.nav-link {
+  --nav-fg: var(--white);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--nav-fg);
+  font: 400 14px/1.4 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease;
+}
+.nav-link__caret { width: 12px; height: 12px; flex: none; transition: transform .2s ease; }
+.nav-link--inverted { --nav-fg: var(--blue-950); }   /* on white bars */
+.nav-link:hover, .nav-link:focus-visible, .nav-link.is-hover { color: var(--blue-200); outline: none; }
+.nav-link.is-active, .nav-link[aria-current="page"] { color: var(--blue-700); border-bottom-color: var(--blue-700); }
+.nav-link[aria-expanded="true"] .nav-link__caret { transform: rotate(180deg); }
+
+/* @section navbar */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 96px;
+  padding: 0 32px;
+  background: var(--white);             /* rule: always white-filled */
+  color: var(--blue-950);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);          /* every variant */
+  transition: height .3s linear;   /* on scroll the bar only gets shorter (300ms) */
+}
+.navbar__logo { display: block; height: 36px; width: auto; }
+.navbar__menu { display: flex; align-items: center; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.navbar__actions { display: flex; align-items: center; gap: 6px; }
+.navbar__icon-btn {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; background: none; color: inherit; cursor: pointer;
+}
+.navbar__toggle { display: none; }
+.navbar .nav-link { --nav-fg: var(--blue-950); }
+.navbar--scrolled { height: 72px; }        /* Default 96 → Scrolled 72 */
+/* .navbar--inverted is kept as an alias: the bar is white in every state now */
+.navbar--minimized .navbar__menu { display: none; }
+.navbar--minimized .navbar__toggle { display: grid; }
+/* Mobile metrics. The media query applies them on real pages;
+   .navbar--compact forces them (docs, previews, JS-driven layouts). */
+.navbar--compact { height: 60px; padding: 0 16px; }
+.navbar--compact .navbar__logo { height: 28px; }
+.navbar--compact .navbar__menu { display: none; }
+.navbar--compact .navbar__toggle { display: grid; }
+.navbar--compact.navbar--scrolled { height: 52px; }
+.navbar--compact.navbar--scrolled.navbar--inverted,
+.navbar--compact.navbar--scrolled.navbar--minimized { height: 44px; }
+@media (max-width: 833px) {
+  .navbar { height: 60px; padding: 0 16px; }
+  .navbar__logo { height: 28px; }
+  .navbar__menu { display: none; }
+  .navbar__toggle { display: grid; }
+  .navbar--scrolled { height: 52px; }
+  .navbar--scrolled.navbar--inverted, .navbar--scrolled.navbar--minimized { height: 44px; }
+}
+
+/* @section mega-menu */
+/* Desktop dropdown under the navbar. In scope: Business Units, About Us.
+   Opens on hover of its navbar link (instant, as in the prototype) and on click/Enter. */
+.navbar-wrap { position: sticky; top: 0; z-index: 50; }
+.navbar-wrap > .mega-menu { position: absolute; left: 0; right: 0; top: 100%; box-shadow: var(--shadow-2); }
+.mega-menu[hidden] { display: none; }
+.mega-menu {
+  padding: 40px 32px 48px;
+  background: var(--white);
+  border-top: 1px solid var(--ocean-100);
+}
+.mega-menu__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 320px));
+  justify-content: center;
+  column-gap: 24px;
+  margin: 0; padding: 0; list-style: none;
+}
+.mega-menu__link {
+  --cut: 16px;
+  display: flex;
+  gap: 12px;
+  padding: 24px;
+  text-decoration: none;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)),
+                     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  transition: background-color .3s linear;   /* prototype: hover smart animate 300ms */
+}
+.mega-menu__link:hover, .mega-menu__link:focus-visible, .mega-menu__link.is-hover {
+  background: rgba(146, 206, 255, .1);   /* Blue/50 @ 10%, hex-fill */
+  outline: none;
+}
+.mega-menu__title { display: block; font: 400 14px/1.4 var(--font); color: var(--blue-950); transition: color .3s linear; }
+.mega-menu__link:hover .mega-menu__title, .mega-menu__link.is-hover .mega-menu__title { color: var(--blue-500); }
+.mega-menu__desc { display: block; margin-top: 8px; font: 400 12px/1.4 var(--font); color: var(--gray-100); }
+
+/* @section nav-mobile */
+/* nav--mobile + navbar__mega-menu--mobile */
+.nav-mobile { background: var(--white); color: var(--blue-950); font-family: var(--font); }   /* always white-filled */
+.nav-mobile .nav-link { --nav-fg: var(--blue-950); }
+.nav-mobile__bar { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 16px; transition: height .3s linear; }
+.nav-mobile__bar .navbar__logo { height: 28px; }
+.nav-mobile--scrolled .nav-mobile__bar { height: 52px; }
+.nav-mobile--minimized.nav-mobile--scrolled .nav-mobile__bar,
+.nav-mobile--inverted.nav-mobile--scrolled .nav-mobile__bar { height: 44px; }   /* Minimized scrolled (--inverted = old alias) */
+.nav-mobile__actions { display: flex; align-items: center; gap: 16px; }
+/* navbar__mega-menu--mobile (Figma 6655:36793) */
+.nav-mobile__panel {
+  display: none;
+  flex-direction: column;
+  gap: 16px;                              /* navbar__menu gap */
+  padding: 32px 16px;
+  background: var(--white);
+  border-top: 1px solid var(--ocean-200); /* #B9C9EF */
+}
+.nav-mobile.is-expanded .nav-mobile__panel { display: flex; }
+.nav-mobile__group { display: grid; }    /* navbar__menu--dropdown */
+.nav-mobile__group > .nav-link {         /* navbar__menu-link, full width */
+  justify-content: space-between; width: 100%;
+  padding-bottom: 2px; border-bottom: 1px solid transparent;
+}
+.nav-mobile__group > .nav-link[aria-expanded="true"] {
+  color: var(--blue-700);                 /* #022C4E + 1px underline across the row */
+  border-bottom-color: var(--blue-700);
+}
+.nav-mobile__sub {                        /* mega-menu__link--group · CaretDown: smart animate 300ms */
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows .3s linear;
+}
+.nav-mobile__sub > div { display: grid; gap: 12px; min-height: 0; overflow: hidden; }
+.nav-mobile__group > .nav-link[aria-expanded="true"] + .nav-mobile__sub { grid-template-rows: 1fr; }
+.nav-mobile__group > .nav-link[aria-expanded="true"] + .nav-mobile__sub > div { padding-top: 12px; }
+.nav-mobile__item {                       /* mega-menu__link: padding 24, copy gap 8 */
+  --cut: 16px;
+  display: grid; gap: 8px; padding: 24px;
+  text-decoration: none;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)),
+                     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  transition: background-color .3s linear;
+}
+.nav-mobile__item:hover, .nav-mobile__item:focus-visible { background: rgba(146, 206, 255, .1); outline: none; }
+.nav-mobile__item b { display: block; font: 400 14px/1.4 var(--font); color: var(--blue-950); transition: color .3s linear; }
+.nav-mobile__item:hover b { color: var(--blue-500); }
+.nav-mobile__item span { display: block; font: 400 12px/1.4 var(--font); color: var(--gray-100); }  /* #98A0B2 */
+
+/* @section subnav */
+/* subnav + sub-navbar__menu-link (Figma 6655:37805 · in-page bar on sub-pages, e.g. Our People) */
+.subnav { color: var(--blue-950); font-family: var(--font); }
+.subnav__bar {
+  display: flex; align-items: center; gap: 24px; min-height: 52px; padding: 12px 0;
+  background: var(--white);
+  border-block: 1.5px solid var(--gray-50);         /* #B1B8C7 */
+}
+.subnav__title { flex: 1; margin: 0; font: 500 18px/1.4 var(--font); text-transform: uppercase; }
+.subnav__actions { display: flex; align-items: center; gap: 24px; }
+/* sub-navbar__menu-link: 12/140%; Inactive Gray/200 Regular · Active Blue/950 Medium + 1px underline */
+.subnav-link, .subnav__action {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0;
+  border: 0; border-bottom: 1px solid transparent; background: none;
+  color: var(--gray-200);                           /* #7F899D */
+  font: 400 12px/1.4 var(--font); text-decoration: none; cursor: pointer;
+  transition: color .3s linear, border-color .3s linear;
+}
+.subnav-link:hover, .subnav__action:hover { color: var(--blue-950); }
+.subnav-link.is-active, .subnav__action.is-active {
+  color: var(--blue-950); font-weight: 500; border-bottom-color: var(--blue-950);
+}
+.subnav__action svg { width: 12px; height: 12px; color: #000; transition: transform .3s linear; }
+.subnav__action[aria-expanded="true"] svg { transform: rotate(180deg); }
+.subnav__menu {
+  display: none;
+  grid-template-columns: repeat(3, max-content);
+  gap: 24px;
+  padding: 12px 0;
+  background: var(--white);
+  border-bottom: 1.5px solid var(--gray-50);
+}
+.subnav.is-expanded .subnav__menu { display: grid; }
+
+/* @section footer */
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 72px 88px;
+  background: var(--blue-950);
+  color: var(--white);
+  font: 400 14px/1.4 var(--font);
+}
+.footer__logo { display: block; align-self: flex-start; height: 36px; width: auto; margin-bottom: 24px; }
+.footer__bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; }
+.footer__links { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.footer a { color: inherit; text-decoration: none; }
+.footer a:hover { color: var(--blue-200); }
+.footer--compact { padding: 72px 16px; }
+.footer--compact .footer__bottom { flex-direction: column; align-items: flex-start; }
+@media (max-width: 833px) {
+  .footer { padding: 72px 16px; }
+  .footer__bottom { flex-direction: column; align-items: flex-start; }
+}
+
+/* @section card-body */
+/* card.card__body: the slot content inside card--hex-vert / -horz */
+.card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 32px;
+  color: var(--white);
+  font-family: var(--font);
+}
+.card__body .card__title { margin: 0; padding-bottom: 12px; font: 700 44px/1.3 var(--font); }
+.card__body .card__text { margin: 0; padding-bottom: 16px; font: 400 14px/1.4 var(--font); }
+
+/* @section indicator */
+/* div.indicator: line + diamond marker (2px White stroke) */
+.indicator { display: block; width: 138px; height: 104px; color: var(--white); }
+.indicator--right { transform: scaleX(-1); }
+
+/* @section cookie */
+/* div.cookieContentWrapper + button.cookieDialogButton */
+.cookie {
+  width: 610px;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--white);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px #27272726, var(--shadow-2);
+  color: var(--blue-950);
+  font: 400 14px/1.4 var(--font);
+}
+.cookie__tabs { display: flex; border-bottom: 1px solid var(--gray-50); }
+.cookie__tab {
+  flex: 1; height: 64px; margin-bottom: -1px; padding: 0 16px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--gray-800); font: 400 14px/1.4 var(--font); cursor: pointer;
+}
+.cookie__tab[aria-selected="true"] { color: var(--blue-500); font-weight: 600; border-bottom-color: var(--blue-500); }
+.cookie__body { display: grid; gap: 24px; max-height: 384px; overflow: auto; padding: 24px 24px 0; }
+.cookie__body {                            /* soft fade while more content is below */
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+          mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+}
+.cookie__body.is-end { -webkit-mask-image: none; mask-image: none; }   /* scrolled to the end: no fade */
+.cookie__item h4 { margin: 0; font: 600 14px/1.4 var(--font); }
+.cookie__item p { margin: 8px 0 0; max-width: 490px; }
+.cookie__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cookie__item.is-disabled { opacity: .4; }
+.cookie__body a { color: var(--blue-500); }
+.cookie__panel { display: grid; gap: 24px; }
+.cookie__panel[hidden] { display: none; }
+.cookie__actions { display: flex; gap: 12px; padding: 24px; }
+
+.cookie-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: 400 14px/1.4 var(--font);
+  cursor: pointer;
+  transition: background-color .2s ease, color .2s ease;
+}
+.cookie-btn--primary   { background: var(--blue-500); color: var(--white); }
+.cookie-btn--primary:hover, .cookie-btn--primary.is-hover { background: var(--blue-400); }
+.cookie-btn--secondary { box-shadow: inset 0 0 0 1.5px var(--blue-950); color: var(--blue-950); }
+.cookie-btn--secondary:hover, .cookie-btn--secondary.is-hover { color: var(--gray-700); }
+.cookie-btn--outlined  { box-shadow: inset 0 0 0 1px var(--gray-50); color: var(--gray-800); }
+.cookie-btn--outlined:hover, .cookie-btn--outlined:active,
+.cookie-btn--outlined.is-hover, .cookie-btn--outlined.is-active { color: var(--blue-500); }
+
+/* @section switch */
+.switch { display: inline-flex; align-items: flex-start; gap: 12px; font-family: var(--font); cursor: pointer; }
+.switch__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.switch__track {
+  --w: 40px; --h: 22px;                  /* Medium */
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 100px;
+  background: var(--primary-gray-300);
+  transition: background-color .2s ease;
+}
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: calc(var(--h) - 4px);
+  height: calc(var(--h) - 4px);
+  border-radius: 50%;
+  background: var(--white);
+  transition: transform .2s ease;
+}
+.switch__input:checked + .switch__track { background: var(--blue-600); }
+.switch__input:checked + .switch__track::after { transform: translateX(calc(var(--w) - var(--h))); }
+.switch__input:focus-visible + .switch__track { outline: 2px solid var(--blue-200); outline-offset: 2px; }
+.switch__input:disabled + .switch__track { opacity: .4; }
+.switch--sm .switch__track { --w: 36px; --h: 20px; }
+.switch--lg .switch__track { --w: 44px; --h: 24px; }
+.switch:has(.switch__title) .switch__track { margin-top: 4px; }
+.switch__title { display: block; font: 500 16px/26px var(--font); color: var(--blue-950); }
+.switch__copy { display: block; margin-top: 2px; font: 400 14px/20px var(--font); color: var(--gray-100); }
+
+/* @section avatar */
+/* Avatar: chamfered portrait placeholder, 272 × 272 */
+.avatar {
+  --cut: 28px;
+  position: relative;
+  width: 272px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #43474f;                   /* Brand/Gray/500 */
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)),
+                     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar__placeholder { width: 100%; height: 100%; color: #89ffdd; }  /* Figma placeholder mint */
+
+/* @section ratio */
+/* Fixed Aspect Ratio Spacer → CSS aspect-ratio (never fixed heights) */
+.ratio { width: 100%; aspect-ratio: var(--rw, 1) / var(--rh, 1); }
+.ratio--portrait { aspect-ratio: var(--rh, 1) / var(--rw, 1); }
+.ratio > img, .ratio > video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ratio-1x1 { --rw: 1; --rh: 1; }      .ratio-5x4 { --rw: 5; --rh: 4; }    .ratio-4x3 { --rw: 4; --rh: 3; }
+.ratio-7x5 { --rw: 7; --rh: 5; }      .ratio-3x2 { --rw: 3; --rh: 2; }    .ratio-16x10 { --rw: 16; --rh: 10; }
+.ratio-5x3 { --rw: 5; --rh: 3; }      .ratio-16x9 { --rw: 16; --rh: 9; }  .ratio-2x1 { --rw: 2; --rh: 1; }
+.ratio-21x9 { --rw: 21; --rh: 9; }    .ratio-golden { --rw: 1.618; --rh: 1; }
+
+/* @section search */
+/* Search overlay (search - modal / modal-filled) and search landing page.
+   Prototype: navbar MagnifyingGlass → Open overlay (instant, centred, close on
+   click outside) · click field → suggestions · pick or Enter → landing page ·
+   input.close → Close overlay. */
+.search-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 64px 112px 112px;
+  background: rgba(0, 3, 5, .7);          /* Blue/950 @ 70% */
+  font-family: var(--font);
+}
+.search-overlay[hidden] { display: none; }
+.search {
+  width: 100%; max-width: 903px;
+  display: grid; gap: 24px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .06)) drop-shadow(0 0 4px rgba(0, 0, 0, .04));
+}
+/* Chamfer measured from Figma: 17px across × 19px down (mobile 14 × 11) */
+.search__field, .search__suggestions {
+  --cx: 17px; --cy: 19px;
+  position: relative;
+  clip-path: polygon(var(--cx) 0, calc(100% - var(--cx)) 0, 100% var(--cy), 100% calc(100% - var(--cy)),
+                     calc(100% - var(--cx)) 100%, var(--cx) 100%, 0 calc(100% - var(--cy)), 0 var(--cy));
+}
+.search__field {
+  --bw: 2px; --k: 1px;                   /* k keeps the stroke even on the cut */
+  display: flex; align-items: center; gap: 24px;
+  height: 74px; padding: 0 32px;
+  background: #111111;                   /* Gray/950; filled state Gray/800 */
+  color: var(--white);
+}
+.search__field::after {                  /* 2px white ring, corners never stretch */
+  content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--white);
+  clip-path: polygon(evenodd,
+    var(--cx) 0, calc(100% - var(--cx)) 0, 100% var(--cy), 100% calc(100% - var(--cy)),
+    calc(100% - var(--cx)) 100%, var(--cx) 100%, 0 calc(100% - var(--cy)), 0 var(--cy), var(--cx) 0,
+    calc(var(--cx) + var(--k)) var(--bw), var(--bw) calc(var(--cy) + var(--k)),
+    var(--bw) calc(100% - var(--cy) - var(--k)), calc(var(--cx) + var(--k)) calc(100% - var(--bw)),
+    calc(100% - var(--cx) - var(--k)) calc(100% - var(--bw)), calc(100% - var(--bw)) calc(100% - var(--cy) - var(--k)),
+    calc(100% - var(--bw)) calc(var(--cy) + var(--k)), calc(100% - var(--cx) - var(--k)) var(--bw),
+    calc(var(--cx) + var(--k)) var(--bw));
+}
+.search.is-filled .search__field { background: var(--gray-800); }
+.search__label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
+.search__icon { width: 24px; height: 24px; flex: none; color: var(--gray-50); }
+.search__input {
+  flex: 1; min-width: 0; padding: 0; border: 0; background: none; outline: none;
+  color: inherit; font: 400 18px/1.4 var(--font);
+}
+.search__input:focus, .search__input:focus-visible { outline: none; box-shadow: none; }
+.search__input::placeholder { color: var(--gray-50); }
+.search__input::-webkit-search-cancel-button { display: none; }
+.search__close {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; background: none; color: var(--white); cursor: pointer;
+}
+.search__suggestions {
+  display: grid; gap: 16px; margin: 0; padding: 16px 32px;
+  list-style: none; background: var(--gray-800);
+}
+.search__suggestions[hidden] { display: none; }
+.search__suggestion {
+  display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--white); font: 400 16px/1.4 var(--font); text-align: left;
+  transition: color .3s linear;
+}
+.search__suggestion:hover, .search__suggestion:focus-visible, .search__suggestion.is-active { color: var(--blue-200); outline: none; }
+.search__suggestion mark { background: none; color: inherit; font-weight: 600; }
+/* Tablet + mobile. The media query applies on real pages; --compact forces it. */
+.search-overlay--compact { padding: 48px 24px 112px; }
+.search-overlay--compact .search__field,
+.search-overlay--compact .search__suggestions { --cx: 14px; --cy: 11px; }
+.search-overlay--compact .search__field { height: 58px; padding: 0 24px; gap: 16px; }
+.search-overlay--compact .search__suggestions { padding: 16px 24px; }
+.search-overlay--compact .search__input { font-size: 16px; }
+@media (max-width: 833px) {
+  .search-overlay { padding: 48px 24px 112px; }
+  .search__field, .search__suggestions { --cx: 14px; --cy: 11px; }
+  .search__field { height: 58px; padding: 0 24px; gap: 16px; }
+  .search__suggestions { padding: 16px 24px; }
+  .search__input { font-size: 16px; }
+}
+
+/* Search landing page (hero.search + body.search) */
+.search-hero { display: flex; justify-content: center; padding: 120px 32px 56px; background: var(--blue-500); }
+.search-hero .search { filter: none; }
+.search-hero .search__field { height: 58px; background: var(--ocean-200); color: var(--blue-950); }
+.search-hero .search__field::after { background: var(--white); }
+.search-hero .search__icon, .search-hero .search__input::placeholder { color: var(--white); }
+.search-body { padding: 48px 32px 64px; background: var(--white); color: var(--blue-950); font-family: var(--font); }
+.search-body__bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+.search-body__count { margin: 0; font: 400 16px/1.4 var(--font); }
+.search-body__filter {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px;
+  border: 1px solid var(--blue-950); background: none; color: var(--blue-950);
+  font: 400 14px/1.4 var(--font); cursor: pointer;
+}
+.search-results a { display: block; color: inherit; text-decoration: none; }
+.search-results a:hover .search-result__title { color: var(--blue-500); }
+.search-results mark { background: none; color: var(--blue-500); }
+.search-results { display: grid; gap: 32px; margin: 0; padding: 0; list-style: none; max-width: 832px; }
+.search-result__title { margin: 0 0 8px; font: 700 20px/1.3 var(--font); text-transform: uppercase; transition: color .3s linear; }
+.search-result__text { margin: 0; font: 400 14px/1.4 var(--font); color: var(--gray-200); }
+.search-empty { display: grid; justify-items: center; gap: 16px; padding: 32px 0 48px; color: var(--blue-950); font: 400 14px/1.4 var(--font); }
+.search-empty svg { width: 64px; height: 64px; }
+@media (max-width: 833px) {
+  .search-hero { padding: 96px 24px 40px; }
+  .search-body { padding: 32px 24px 48px; }
+}
+
+</style>
+<style>
+/* VOICE: a calm, exact developer docs site with an EON warm accent.
+   IDEA: a component docs platform: gradient sidebar, title, intro + specs, Preview beside code.
+   PICTURE: the live Delbros hex component in the Preview panel.
+   COLOUR and TYPE: #0d1213 ground, EON red #7A1E16 → orange #D9622B accent; Overpass + JetBrains Mono.
+   LAYOUT: sidebar | content. Type scale 12/14/16/20/40 (2px steps), spacing on a 4px grid. */
+:root{color-scheme:dark;--ink:#f6efeb;--mute:#b9aaa3;--line:rgba(255,226,212,.12);--panel:#141b1c;--panel2:#111819;--field:#0d1213;--acc:#ffb27c;--acc2:#d9622b;
+  --t12:12px;--t14:14px;--t16:16px;--t20:20px;--t40:40px}
+*{box-sizing:border-box;min-width:0}
+html,body{background:#0d1213}
+body{margin:0;color:var(--ink);font:400 var(--t16)/24px "Overpass",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.bgfx,.glow{display:none}
+button,input,select{font-family:inherit}
+.app{display:grid;grid-template-columns:304px minmax(0,1fr);min-height:100vh}
+/* top bar */
+.top{grid-column:1/-1;position:sticky;top:0;z-index:7;background:#0d1213;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;font-size:var(--t16);line-height:24px}
+.logo b{font-weight:600}
+.logo span{color:var(--mute);font-size:var(--t14)}
+.pill{font-size:var(--t14);line-height:20px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.pill:hover{border-color:var(--acc2)}
+svg{flex:none;display:block}
+/* sidebar */
+.side{margin:0 0 16px 16px;border-radius:16px;padding:16px 16px 0;position:sticky;top:var(--hh,72px);align-self:start;height:calc(100vh - var(--hh,72px) - 16px);overflow:hidden;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#b9502a 0%,#7a1e16 36%,#2a100c 100%);border:1px solid var(--line)}
+.side .kit{font-size:var(--t12);line-height:16px;color:#f0cfc2}
+.side .prod{font-weight:600;font-size:var(--t20);line-height:28px;margin-top:4px}
+.side .ver{font:var(--t12)/16px "JetBrains Mono",monospace;color:#f0cfc2;margin:4px 0 16px}.side .ver em{font-style:normal;color:#ffd9bf}
+.filter{position:relative;margin-bottom:16px}
+.filter input{width:100%;height:40px;border-radius:8px;border:1px solid rgba(255,226,212,.32);background:rgba(13,18,19,.35);color:#fff;font-size:var(--t16);padding:0 12px 0 40px}
+.filter input::placeholder{color:#f0cfc2}
+.filter svg{position:absolute;left:12px;top:12px}
+.side__head{flex:none}
+.side__scroll{flex:1;min-height:0;overflow:auto;margin:0 -16px;padding:0 16px 16px;overscroll-behavior:contain}
+.side hr{border:0;border-top:1px solid rgba(255,226,212,.2);margin:0 0 8px}
+.side details+details{margin-top:4px}
+.side summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;font-weight:600;font-size:var(--t14);line-height:20px;border-radius:8px}
+.side summary::-webkit-details-marker{display:none}
+.side summary:hover{background:rgba(255,236,226,.08)}
+.side summary .chev{width:16px;height:16px;transition:transform .2s;transform:rotate(-90deg)}
+.side details[open] .chev{transform:none}
+.side a{display:flex;align-items:center;height:40px;padding:0 8px 0 32px;color:#f6dfd5;text-decoration:none;border-radius:8px;font-size:var(--t14);line-height:20px}
+.side a:hover{background:rgba(255,236,226,.08);color:#fff}
+.side a[aria-current=true]{background:rgba(255,236,226,.16);color:#fff;font-weight:600}
+.side .none{color:#f0cfc2;font-size:var(--t14);line-height:20px;padding:8px}
+.side .foot{font-size:var(--t12);line-height:16px;color:#f0cfc2;margin:16px 8px 0}
+/* main */
+main{padding:24px 40px 64px;max-width:1320px}
+h1{font-weight:600;font-size:var(--t40);line-height:48px;margin:0 0 8px}
+.acts{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:24px}
+.act{font-size:var(--t14);line-height:20px;color:var(--acc);background:none;border:0;padding:0 12px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;height:40px;border-left:1px solid var(--line)}
+.act:first-child{border-left:0;padding-left:0}
+.act:hover{color:#fff}
+.intro{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:start;margin-bottom:40px}
+.intro .txt p{margin:0 0 16px}
+.intro .txt h2{display:none}
+.intro .txt h3{font-size:var(--t16);line-height:24px;font-weight:600;margin:24px 0 8px}
+.intro .txt ul{padding-left:24px;margin:0 0 16px}
+.intro .txt li+li{margin-top:4px}
+code{font:var(--t14)/20px "JetBrains Mono",monospace;background:rgba(255,226,212,.08);padding:0 4px;border-radius:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
+.card h3{margin:0 0 8px;font-size:var(--t20);line-height:28px;font-weight:600}
+.spec{width:100%;border-collapse:collapse;font-size:var(--t14);line-height:20px}
+.spec code{font-size:var(--t12);line-height:16px}
+.spec td{padding:12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.spec tr:last-child td{border-bottom:0}
+.spec td:first-child{font-weight:600;width:40%;padding-right:16px}
+.spec2{width:100%;border-collapse:collapse;font-size:var(--t14);line-height:20px;margin:8px 0 16px}
+.spec2 th{text-align:left;font-size:var(--t12);line-height:16px;font-weight:600;color:var(--mute);padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}
+.spec2 td{padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.spec2 td:first-child{font-weight:600}
+.spec2 code{font-size:var(--t12);line-height:16px}
+.toks{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.tok{border:1px solid var(--line);border-radius:8px;padding:12px 8px;text-align:center;font-size:var(--t12);line-height:16px}
+.tok code{font-size:var(--t12);line-height:16px}
+.tok .hex{margin:0 auto 8px;--hex-fill:#d9622b;--bw:0px}
+.tok .hex.z{zoom:.62}
+/* panels */
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-bottom:24px}
+.pnl{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;padding:0 8px 0 16px;background:rgba(255,226,212,.04);border-bottom:1px solid var(--line)}
+.ph b{font:500 var(--t14)/20px "JetBrains Mono",monospace;display:flex;align-items:center;gap:8px}
+.ph .tools{display:flex;gap:8px;align-items:center}
+.ib{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ib:hover{border-color:var(--acc2)}
+.sw{width:24px;height:24px;border-radius:6px;border:2px solid rgba(255,226,212,.24);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{border-color:var(--acc)}
+.canvas{position:relative;flex:1;min-height:400px;display:grid;place-items:center;padding:40px 24px 56px;overflow:auto;font-family:"Work Sans",sans-serif;transition:background .2s}
+.canvas .stage{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center;max-width:100%}
+.meter{position:absolute;left:8px;bottom:8px;font:var(--t12)/16px "JetBrains Mono",monospace;padding:4px 8px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff}
+pre{margin:0;padding:16px 16px 16px 0;font:var(--t14)/24px "JetBrains Mono",monospace;overflow:auto;flex:1;counter-reset:ln;color:#f3e6df}
+pre .l{display:block;padding-left:56px;position:relative;white-space:pre}
+pre .l::before{counter-increment:ln;content:counter(ln);position:absolute;left:0;width:40px;text-align:right;color:#6f7b7d}
+.pnl.css pre{max-height:520px}
+.c-com{color:#7d8a8c}.c-prop{color:#ffb27c}.c-sel{color:#ffd88a}.c-tag{color:#ff9a7a}.c-attr{color:#ffd0a8}.c-str{color:#9fe3c1}
+/* controls */
+.ctl{width:100%;border-collapse:collapse;font-size:var(--t14);line-height:20px}
+.ctl th{text-align:left;font-weight:600;color:var(--mute);font-size:var(--t12);line-height:16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ctl td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ctl tr:last-child td{border-bottom:0}
+.ctl td:first-child{font-weight:600;width:20%}
+.ctl td:nth-child(2){color:var(--mute);width:36%}
+.ctl select,.ctl input[type=text]{font-size:var(--t16);width:100%;max-width:300px;height:40px;border:1px solid rgba(255,226,212,.24);border-radius:8px;background:var(--field);color:#fff;padding:0 12px}
+.ctl select option{background:var(--panel)}
+.ctl input[type=range]{width:100%;max-width:240px;accent-color:var(--acc2);vertical-align:middle}
+.ctl output{font:var(--t12)/16px "JetBrains Mono",monospace;margin-left:8px;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid rgba(255,226,212,.24);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{font-size:var(--t14);line-height:20px;border:0;background:var(--field);color:var(--ink);padding:0 16px;height:40px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:linear-gradient(135deg,#d9622b,#a8321d);color:#fff;font-weight:600}
+.empty{margin:0;padding:16px;color:var(--mute);font-size:var(--t14);line-height:20px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.toast{position:fixed;right:16px;bottom:16px;z-index:5;background:var(--panel);border:1px solid var(--acc2);color:#fff;padding:8px 16px;border-radius:8px;font-size:var(--t14);line-height:24px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.duo.wide{grid-template-columns:minmax(0,1fr)}
+.duo.wide .pnl pre{max-height:360px}
+.canvas .stage{width:100%}
+/* storybook frame */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:16px}
+.crumb{margin:0 0 4px;font-size:var(--t12);line-height:16px;color:var(--mute)}
+.lede{margin:8px 0 0;max-width:760px;color:var(--mute);font-size:var(--t14);line-height:20px}
+.sb{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tb{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;min-height:56px;padding:8px 16px;border-bottom:1px solid var(--line);background:rgba(255,226,212,.04)}
+.tb__g{display:flex;align-items:center;gap:8px}
+.tb__l{font-size:var(--t12);line-height:16px;color:var(--mute)}
+.tb__b{margin-left:auto;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font-size:var(--t14);line-height:20px;cursor:pointer}
+.tb__b:hover{border-color:var(--acc2)}
+.seg--sm button{height:32px;padding:0 12px;font-size:var(--t12);line-height:16px}
+.sb .canvas{min-height:440px}
+[hidden]{display:none!important}
+.stage.vp{margin:0 auto;outline:1px dashed rgba(127,137,157,.5);outline-offset:8px}
+.addons{position:fixed;z-index:6;bottom:0;left:var(--al,320px);width:var(--aw,calc(100vw - 340px));height:var(--ah,160px);display:flex;flex-direction:column;background:var(--panel2);border:1px solid rgba(255,190,160,.24);border-bottom:0;border-radius:12px 12px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.45)}
+.addons > .pane{flex:1;overflow:auto;min-height:0}
+.addons.folded > .pane{display:none}
+.addons.folded #fold svg{transform:rotate(180deg)}
+.grip{flex:none;height:12px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+.grip i{display:block;width:40px;height:4px;border-radius:4px;background:rgba(255,226,212,.28)}
+.grip:hover i,.grip:focus-visible i{background:var(--acc2)}
+.tabs{flex:none}
+#fold{width:32px;padding:0;justify-content:center}
+main{padding-bottom:calc(var(--ah,160px) + 24px)!important}
+.sb .canvas{min-height:max(320px,calc(100vh - var(--ah,160px) - 300px))}
+.tabs{display:flex;align-items:center;gap:4px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{height:48px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mute);font-size:var(--t14);line-height:20px;cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:var(--acc2);font-weight:600}
+.tabs__sp{flex:1}
+.tabs .tb__b{margin:0;flex:none}
+.pane pre{max-height:480px}
+.pane__note{margin:0;padding:12px 16px 0;font:var(--t12)/16px "JetBrains Mono",monospace;color:var(--mute)}
+.docs{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;padding:24px}
+.docs .txt p{margin:0 0 16px}.docs .txt h2{display:none}.docs .txt h3{font-size:var(--t16);line-height:24px;font-weight:600;margin:24px 0 8px}.docs .txt ul{padding-left:24px;margin:0 0 16px}
+.ctl td.def{font:var(--t12)/16px "JetBrains Mono",monospace;color:var(--mute);width:14%}
+.ctl td:nth-child(2){width:30%}
+.ctl tr.chg td:first-child::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;border-radius:50%;background:var(--acc);vertical-align:middle}
+@media(max-width:900px){.addons{border-radius:12px 12px 0 0}.docs{grid-template-columns:minmax(0,1fr);gap:24px;padding:16px}.ctl td.def,.ctl th:nth-child(3){display:none}}
+/* demo-only wrappers (not part of the hand-off CSS) */
+.demo-wide{width:100%}
+.demo-hero{background:linear-gradient(180deg,rgba(0,3,5,.55),rgba(0,3,5,0) 60%),linear-gradient(160deg,#2d4d96 0%,#0b2033 55%,#5b3a05 100%);min-height:240px}
+.demo-mobile{max-width:390px;margin:0 auto}
+.demo-phone{width:390px;max-width:100%;min-height:120px}
+.demo-shadow{box-shadow:0 12px 32px rgba(0,3,5,.18)}
+.demo-frame{position:relative;overflow:hidden;isolation:isolate;font-family:"Work Sans",sans-serif}
+.demo-frame > .search-overlay{position:absolute}
+.demo-page{height:440px;overflow:auto;overscroll-behavior:contain}
+.demo-page > .navbar,.demo-page > .nav-mobile{position:sticky;top:0;z-index:5}
+.demo-page > .navbar + .search-hero{margin-top:-96px}
+.demo-page > .navbar--compact + .search-hero{margin-top:-60px}
+.demo-page .demo-fill{height:900px;padding:160px 32px 0;color:rgba(255,255,255,.8);font:400 14px/20px "Work Sans",sans-serif;text-align:center}
+.demo-note{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:8px 16px;border-radius:8px;background:#000305;color:#fff;font:400 12px/16px "Work Sans",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-note[hidden]{display:none}
+.demo-hint{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px dashed rgba(255,255,255,.4);border-radius:8px}
+.demo-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;color:#000305}
+.demo-sw__i{display:grid;gap:4px;font-size:12px;line-height:16px}
+.demo-sw__i i{display:block;height:64px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,3,5,.12)}
+.demo-sw__i b{font-size:14px;line-height:20px;margin-top:4px}.demo-sw__i code{background:none;padding:0;font-size:12px;color:#005fab}.demo-sw__i span{color:#575d69}
+.demo-ramps{display:grid;grid-template-columns:112px repeat(11,minmax(0,1fr));gap:4px;font-size:12px;line-height:16px;color:#000305;align-items:center}
+.demo-ramps em{font-style:normal;text-align:center;color:#575d69}.demo-ramps b{font-size:12px}
+.demo-ramps i{display:grid;place-items:center;height:32px;font:500 12px/16px "JetBrains Mono",monospace;font-style:normal;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,3,5,.08);overflow:hidden}
+.demo-ramps i.none{box-shadow:none}
+.demo-type{display:grid;gap:16px}
+.demo-type__r{display:grid;grid-template-columns:120px minmax(0,1fr);gap:24px;align-items:baseline;padding-bottom:16px;border-bottom:1px solid #dee6f8}
+.demo-type__m{font:500 12px/16px "JetBrains Mono",monospace;color:#575d69}.demo-type__m small{font-size:12px;color:#98a0b2}
+@media(max-width:700px){.demo-ramps{grid-template-columns:72px repeat(11,minmax(0,1fr))}.demo-ramps i{font-size:0}}
+/* demo-only image stand-ins (not part of the hand-off CSS) */
+.demo-img{background:radial-gradient(120% 80% at 80% 10%,#36a4ff55,transparent 60%),linear-gradient(160deg,#2d4d96 0%,#0b2033 55%,#5b3a05 100%)}
+.demo-img.alt{background:radial-gradient(90% 70% at 20% 20%,#90e9c255,transparent 60%),linear-gradient(200deg,#164f36 0%,#022c4e 60%,#000305 100%)}
+@media(max-width:1100px){.duo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;margin:0 16px;height:auto;overflow:visible;padding-bottom:16px}.side__scroll{overflow:visible}
+  main{padding:24px 16px 48px}
+  .intro{grid-template-columns:minmax(0,1fr);gap:24px}
+  .ctl td:nth-child(2),.ctl th:nth-child(2){display:none}
+  .top{padding:16px}
+  h1{font-size:32px;line-height:40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+<i class="glow" style="width:120px;height:18px;left:6%;top:9%"></i>
+<i class="glow" style="width:180px;height:20px;right:8%;top:14%"></i>
+<i class="glow" style="width:90px;height:16px;right:14%;bottom:12%"></i>
+<i class="glow" style="width:150px;height:18px;left:3%;bottom:8%"></i>
+<div class="app">
+  <header class="top">
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><path d="M8 0h12l8 8v12l-8 8H8l-8-8V8z" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M10 6h8l4 4v8l-4 4h-8l-4-4v-8z" fill="#d9622b"/></svg>
+      <div><b>EON</b> dev docs <span>&nbsp;·&nbsp; Delbros Website Storybook</span></div>
+    </div>
+    <button class="pill" id="copyAll"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor"/><path d="M11 3V2H2v9h1" fill="none" stroke="currentColor"/></svg>Copy all CSS</button>
+  </header>
+  <nav class="side" aria-label="Components">
+    <div class="side__head">
+    <div class="kit"><span>↺ Delbros design system</span></div>
+    <div class="prod">Delbros components</div>
+    <div class="ver">2026-Q4 <em>latest</em></div>
+    <div class="filter">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#e7b9a6" stroke-width="1.4"/><path d="M11 11l3.5 3.5" stroke="#e7b9a6" stroke-width="1.4"/></svg>
+      <input id="filter" type="search" placeholder="Filter" aria-label="Filter components">
+    </div>
+    <hr>
+    </div>
+    <div class="side__scroll">
+    <div id="nav"></div>
+    <p class="foot">Source: Figma “Delbros Website 2026” › 02 · Components (faded variants left out). Previews use Delbros colours; code comes from delbros-hex.css and delbros-components.css.</p>
+    </div>
+  </nav>
+  <main>
+    <div class="head">
+      <div><p class="crumb" id="grp"></p><h1 id="ttl"></h1><p class="lede" id="lede"></p></div>
+    </div>
+    <section class="sb">
+      <div class="tb" role="toolbar" aria-label="Canvas tools">
+        <div class="tb__g" role="group" aria-label="Background">
+          <span class="tb__l">Background</span>
+          <button class="sw" data-bg="#000305" style="background:#000305" aria-label="Blue/950 background"></button>
+          <button class="sw" data-bg="#01467d" style="background:#01467d" aria-label="Blue/600 background"></button>
+          <button class="sw" data-bg="#022c4e" style="background:#022c4e" aria-label="Blue/700 background"></button>
+          <button class="sw" data-bg="#f3f5f9" style="background:#f3f5f9" aria-label="Light background"></button>
+          <button class="sw" data-bg="#ffffff" style="background:#ffffff" aria-label="White background"></button>
+        </div>
+        <div class="tb__g" role="group" aria-label="Viewport" id="vpg">
+          <span class="tb__l">Viewport</span>
+          <div class="seg seg--sm">
+            <button data-vp="0" aria-pressed="true">Full</button><button data-vp="834">Tablet 834</button><button data-vp="390">Mobile 390</button>
+          </div>
+        </div>
+        <button class="tb__b" id="reset" aria-label="Reset controls"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2v3h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Reset</button>
+      </div>
+      <div class="canvas" id="canvas"><div class="stage" id="stage"></div><div class="meter" id="meter" aria-live="polite"></div></div>
+      <div class="addons" id="addons">
+        <div class="grip" id="grip" role="separator" aria-orientation="horizontal" aria-label="Resize panel" tabindex="0"><i></i></div>
+        <div class="tabs" role="tablist" aria-label="Addons">
+          <button class="tab" role="tab" data-tab="controls" aria-selected="true">Controls</button>
+          <button class="tab" role="tab" data-tab="html" aria-selected="false">HTML</button>
+          <button class="tab" role="tab" data-tab="css" aria-selected="false">CSS</button>
+          <button class="tab" role="tab" data-tab="docs" aria-selected="false">Docs &amp; specs</button>
+          <span class="tabs__sp"></span>
+          <button class="tb__b" id="fold" aria-expanded="true" aria-label="Collapse panel"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <button class="tb__b" id="copyTab" aria-label="Copy"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor"/><path d="M11 3V2H2v9h1" fill="none" stroke="currentColor"/></svg><span>Copy</span></button>
+        </div>
+        <div class="pane" data-pane="controls" id="ctl"></div>
+        <div class="pane" data-pane="html" hidden><pre id="html"></pre></div>
+        <div class="pane" data-pane="css" hidden><p class="pane__note" id="cssh"></p><pre id="css"></pre></div>
+        <div class="pane" data-pane="docs" hidden><div class="docs"><div class="txt" id="intro"></div><aside class="card" id="specs"></aside></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const SRC = document.getElementById('hex-src').textContent.trim();
+const cut = (a, b) => { const i = SRC.indexOf(a), j = b ? SRC.indexOf(b) : SRC.length; return i < 0 ? '' : SRC.slice(i, j < 0 ? SRC.length : j).trim(); };
+const H1 = '/* ---------------------------------------------------------------------\n   1. CHAMFER';
+const H2 = '/* ---------------------------------------------------------------------\n   2. POINTED';
+const H3 = '/* ---------------------------------------------------------------------\n   3. HEX ICON';
+const CSS = {
+  tokens: cut('@property --cut', H1),
+  base: cut(H1, '/* ---- 1a.'),
+  a: cut('/* ---- 1a.', '/* ---- 1b.'), b: cut('/* ---- 1b.', '/* ---- 1c.'), c: cut('/* ---- 1c.', '/* ---- 1d.'),
+  d: cut('/* ---- 1d.', '/* ---- 1e.'), e: cut('/* ---- 1e.', H2), btn: cut(H2, H3), icon: cut(H3)
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CUTS = {xs:16, sm:20, acc:24, md:28, lg:36, xl:40, '2xl':64};
+const cutOpts = Object.keys(CUTS).map(k => [k, `--cut-${k} · ${CUTS[k]}px`]);
+const COPY = {
+  short: ['Stewardship', ''],
+  medium: ['Our Story', 'Eight decades of building the infrastructure that moves the Philippines forward.'],
+  long: ['Foundations We Support', 'From disaster relief to scholarships, the Delbros foundations put long-term resources behind the communities we serve. Programs run across Luzon, Visayas and Mindanao with local partners.<br><br>A second paragraph to push the height and prove the corners keep their size.']
+};
+const BU = {'logi-transpo':'Logistics & Transportation', agriculture:'Agriculture', climate:'Climate', technology:'Technology', investment:'Investments', 'real-estate':'Real Estate'};
+const BUC = {'logi-transpo':'#005fab', agriculture:'#8ce2d0', climate:'#00936d', technology:'#41b6e6', investment:'#8986d2', 'real-estate':'#2ad1c9'};
+const cutStyle = (k, def) => k === def ? '' : `--cut:var(--cut-${k});`;
+const st = s => s ? ` style="${s}"` : '';
+
+/* Each story: controls (args), render -> {view, code}, css keys, docs, default bg */
+const S = [
+ {id:'overview', grp:'Introduction', name:'How the hex code works', bg:'#f3f5f9', args:[], css:['tokens','base'],
+  render: () => {
+    const sizes = [[120,90],[220,90],[220,160]];
+    const v = sizes.map(([w,h]) => `<div class="hex" style="width:${w}px;height:${h}px;--hex-fill:#005fab;--hex-stroke:#000305;--bw:2px;--cut:var(--cut-md)"></div>`).join('');
+    return {view: v, code: '<div class="hex" style="--cut: var(--cut-md)">…</div>'};
+  },
+  docs: () => `<h2>Corners never stretch</h2>
+   <p>Every hex element is drawn with <code>clip-path: polygon()</code> using a fixed-pixel <code>--cut</code> and <code>calc(100% - var(--cut))</code>. When content makes a box wider or taller, only the straight edges grow; the 45° corners stay the same size. The three shapes in the canvas all use the same 28px cut.</p>
+   <h3>Three rules</h3>
+   <ul><li>Set the shape with a cut token, never a percentage.</li>
+   <li>Borders are a separate ring (<code>::after</code> with <code>polygon(evenodd, outer…, inner…)</code>), so the stroke follows the cut corners instead of being clipped off.</li>
+   <li>Keep padding at or above <code>--cut</code> so text never runs into a corner.</li></ul>
+   <h3>Cut tokens</h3>
+   <div class="toks">${Object.entries(CUTS).map(([k,v]) => `<div class="tok"><div class="hex${v > 40 ? ' z' : ''}" style="--cut:${v}px;width:${v*2+30}px;height:${v*2+16}px"></div><code>--cut-${k}</code><br>${v}px</div>`).join('')}</div>
+   <h3>Browser support</h3><p>clip-path polygon with evenodd works in all evergreen browsers. <code>@property --cut</code> lets the button tween from rectangle to hex; browsers without it switch shape instantly.</p>`},
+
+ {id:'card-hex', grp:'Cards', name:'Image hex card', bg:'#000305', css:['base','a'],
+  args:[{k:'content',l:'Content',d:'Copy length; corners must not change',t:'seg',o:[['short','Short'],['medium','Medium'],['long','Long']],v:'medium'},
+        {k:'w',l:'Width',d:'Card width in px',t:'range',min:240,max:720,v:334},
+        {k:'cut',l:'Cut',d:'Corner token (default md)',t:'select',o:cutOpts,v:'md'},
+        {k:'bw',l:'Border',d:'--bw, 0 removes the ring',t:'seg',o:[['0px','0'],['1.5px','1.5'],['2px','2'],['3px','3']],v:'1.5px'}],
+  render: a => { const [t,p] = COPY[a.content];
+    const s = `width:${a.w}px;${cutStyle(a.cut,'md')}${a.bw!=='1.5px'?`--bw:${a.bw};`:''}`;
+    const body = `<div class="hex__body">\n    <h3 class="card__title">${t}</h3>${p?`\n    <p>${p}</p>`:''}\n  </div>`;
+    return {view:`<article class="hex card--hex"${st(s)}><div class="hex__media demo-img"></div><div class="hex__overlay"></div>${body}</article>`,
+            code:`<article class="hex card--hex"${st(s)}>\n  <img class="hex__media" src="card.jpg" alt="">\n  <div class="hex__overlay"></div>\n  ${body}\n</article>`}; },
+  docs: () => `<h2>card.card--hex</h2><p>Image card with a gradient overlay and a thin white ring. Content sits at the bottom; the card grows upward with copy. Hover or focus-within swaps the overlay to the blue gradient.</p>
+   <table class="spec"><tr><td>Cut</td><td><code>--cut-md</code> 28px</td></tr><tr><td>Border</td><td>1.5px White ring</td></tr><tr><td>Padding</td><td>32px</td></tr><tr><td>Min height</td><td>334px</td></tr><tr><td>Overlay</td><td>Blue/950 → transparent; hover Blue/800 → Blue/500 at 10%</td></tr><tr><td>Media</td><td><code>.hex__media</code> img, object-fit cover</td></tr></table>`},
+
+ {id:'card-variants', grp:'Cards', name:'Vertical & horizontal cards', bg:'#000305', css:['base','b'],
+  args:[{k:'v',l:'Variant',d:'Card size class',t:'seg',o:[['vert-md','vert-md'],['vert-lg','vert-lg'],['horz-sm','horz-sm'],['horz-md','horz-md']],v:'vert-md'},
+        {k:'content',l:'Content',d:'Copy length',t:'seg',o:[['short','Short'],['medium','Medium'],['long','Long']],v:'medium'},
+        {k:'w',l:'Width',d:'Card width in px',t:'range',min:280,max:900,v:420}],
+  render: a => { const [t,p] = COPY[a.content];
+    const body = `<div class="hex__body">\n    <h3 class="card__title">${t}</h3>${p?`\n    <p>${p}</p>`:''}\n  </div>`;
+    const s = `width:${a.w}px`;
+    return {view:`<article class="hex card--hex-${a.v}" style="color:#fff;width:${a.w}px"><div class="hex__media demo-img alt"></div><div class="hex__overlay"></div>${body}</article>`,
+            code:`<article class="hex card--hex-${a.v}"${st(s)}>\n  <img class="hex__media" src="card.jpg" alt="">\n  <div class="hex__overlay"></div>\n  ${body}\n</article>`}; },
+  docs: () => `<h2>card › .card--hex-vert / -horz</h2><p>Larger editorial cards. The overlay (#042540) is hidden by default and fades to 80% on hover.</p>
+   <table class="spec"><tr><td>vert-md</td><td><code>--cut-md</code> 28px · padding 64px · 2px ring</td></tr><tr><td>vert-lg</td><td><code>--cut-lg</code> 36px · padding 64px · 2px ring</td></tr><tr><td>horz-sm / horz-md</td><td><code>--cut-lg</code> 36px · padding 48px · 2px ring</td></tr><tr><td>Hover</td><td>overlay opacity 0 → .8</td></tr></table>`},
+
+ {id:'bu-card', grp:'Cards', name:'Business-unit filled card', bg:'#000305', css:['base','c'],
+  args:[{k:'bu',l:'Business unit',d:'data-bu sets --bu-color',t:'select',o:Object.entries(BU),v:'logi-transpo'},
+        {k:'bp',l:'Breakpoint',d:'Values the media queries apply',t:'seg',o:[['xs','< 390px'],['mobile','Mobile'],['desktop','≥ 1330px']],v:'mobile'},
+        {k:'content',l:'Content',d:'Copy length',t:'seg',o:[['short','Short'],['medium','Medium'],['long','Long']],v:'medium'},
+        {k:'w',l:'Width',d:'Card width in px',t:'range',min:235,max:583,v:358}],
+  render: a => { const p = COPY[a.content][1];
+    const bp = {xs:['16px','20px','20px'], mobile:['28px','32px','28px'], desktop:['40px','48px','44px']}[a.bp];
+    const inner = t => `\n  <h4 class="card__title"${t}>${esc(BU[a.bu])}</h4>${p?`\n  <p>${p}</p>`:''}\n`;
+    const dark = ['agriculture','real-estate','technology'].includes(a.bu);
+    return {view:`<div class="hex card--hex-filled" data-bu="${a.bu}" style="width:${a.w}px;min-height:${Math.round(a.w*.75)}px;--cut:${bp[0]};padding:${bp[1]};${dark?'color:#000305;':''}">${inner(` style="font-size:${bp[2]}"`)}</div>`,
+            code:`<div class="hex card--hex-filled" data-bu="${a.bu}">${inner('')}</div>`}; },
+  docs: () => `<h2>card.card--hex-filled</h2><p>Solid card in the business unit's colour. Cut, padding and title size step up with the viewport through media queries; the canvas shows each step with the breakpoint control.</p>
+   <table class="spec"><tr><td>&lt; 390px</td><td><code>--cut-xs</code> 16px · padding 20px · title 20px</td></tr><tr><td>Mobile (default)</td><td><code>--cut-md</code> 28px · padding 32px · title 28px</td></tr><tr><td>≥ 1330px</td><td><code>--cut-xl</code> 40px · padding 48px · title 44px</td></tr>
+   ${Object.entries(BUC).map(([k,c]) => `<tr><td>${esc(BU[k])}</td><td><code>${c.toUpperCase()}</code></td></tr>`).join('')}</table>
+   <p>Only Logistics (#005FAB) is a brand token today; the other BU colours are open decisions on the Token Cleanup slide. Light BU colours (Agriculture, Technology, Real Estate) need Blue/950 text for contrast.</p>`},
+
+ {id:'accordion', grp:'Footer', name:'Hex accordion', bg:'#000305', css:['base','d'],
+  args:[{k:'open',l:'Open',d:'details[open]; cut stays 24px',t:'seg',o:[['0','Collapsed'],['1','Open']],v:'1'},
+        {k:'label',l:'Label',d:'Summary text',t:'text',v:'Site Map'},
+        {k:'w',l:'Width',d:'Accordion width in px',t:'range',min:300,max:760,v:520}],
+  render: a => { const panel = `\n  <div class="accordion__panel">\n    <div><b>About Us</b><br>Stewardship<br>Brand<br>People<br>Highlights</div>\n    <div><b>Business Units</b><br>Logistics &amp; Transportation<br>Agriculture<br>Hospitality<br>Technology</div>\n  </div>`;
+    const caret = `<svg class="accordion__caret" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+    const html = `<details class="hex accordion--hex"${a.open==='1'?' open':''} style="width:${a.w}px">\n  <summary>${esc(a.label)} ${caret}</summary>${panel}\n</details>`;
+    return {view: html, code: html.replace(` style="width:${a.w}px"`,'')}; },
+  docs: () => `<h2>accordion.hex (footer)</h2><p>Native <code>&lt;details&gt;</code> so it works without JavaScript. The 24px cut is the same collapsed and open; only the straight sides grow when the panel opens. Click the summary in the canvas to toggle it.</p>
+   <table class="spec"><tr><td>Cut</td><td><code>--cut-acc</code> 24px</td></tr><tr><td>Border</td><td>1.5px White ring</td></tr><tr><td>Padding</td><td>36px 32px</td></tr><tr><td>Summary</td><td>Work Sans 16/140%</td></tr><tr><td>Panel</td><td>Work Sans 14/140%, grid gap 24px</td></tr><tr><td>Caret</td><td>20px, rotates 180° when open</td></tr></table>`},
+
+ {id:'bu-container', grp:'Layout', name:'BU sub-page container', bg:'#01467d', css:['base','e'],
+  args:[{k:'bp',l:'Breakpoint',d:'≤ 833px switches to the small cut',t:'seg',o:[['desktop','Desktop'],['mobile','Mobile']],v:'desktop'},
+        {k:'content',l:'Content',d:'Copy length',t:'seg',o:[['short','Short'],['medium','Medium'],['long','Long']],v:'medium'},
+        {k:'w',l:'Width',d:'Container width in px',t:'range',min:300,max:1241,v:760}],
+  render: a => { const [t,p] = COPY[a.content]; const m = a.bp==='mobile';
+    const inner = `\n  <h3>${t}</h3>${p?`\n  <p>${p}</p>`:''}\n`;
+    return {view:`<div class="hex hex-container" style="width:${a.w}px;${m?'--cut:20px;padding:32px 20px;':''}">${inner}</div>`,
+            code:`<div class="hex hex-container card__body--float">${inner}</div>`}; },
+  docs: () => `<h2>.card__body--float</h2><p>The large white panel that floats over the hero on business-unit sub-pages. Filled, no stroke.</p>
+   <table class="spec"><tr><td>Desktop</td><td><code>--cut-2xl</code> 64px · padding 64px (1117px content in 1241px)</td></tr><tr><td>≤ 833px</td><td><code>--cut-sm</code> 20px · padding 32px 20px</td></tr><tr><td>Fill</td><td>White, text Blue/950</td></tr></table>`},
+
+ {id:'btn-hex', grp:'Buttons', name:'Hex button', bg:'#022c4e', css:['btn'],
+  args:[{k:'label',l:'Label',d:'Long labels keep the same point angle',t:'text',v:'Explore business units'},
+        {k:'size',l:'Size',d:'Fixed height per size',t:'seg',o:[['lg','lg 57'],['md','md 46'],['sm','sm 32']],v:'lg'},
+        {k:'variant',l:'Variant',d:'Colour scheme',t:'seg',o:[['','Default'],['btn--filled','Filled'],['btn--inverted','Inverted']],v:'btn--inverted'},
+        {k:'state',l:'State',d:'Default is a rectangle; hover and active become a hex',t:'seg',o:[['default','Default'],['hover','Hover'],['active','Active']],v:'hover'}],
+  render: a => { const cls = ['btn--hex', a.size!=='lg'?`btn--${a.size}`:'', a.variant, a.state==='active'?'is-active':''].filter(Boolean).join(' ');
+    const hov = a.state==='hover' ? ` style="--cut:var(--cut-on);--btn-bg:var(--blue-500);--btn-fg:var(--white);--btn-stroke:var(--white)"` : '';
+    const html = `<button class="${cls}"${hov}>${esc(a.label)}</button>`;
+    return {view: html, code: `<button class="${cls.replace(' is-active','')}">${esc(a.label)}</button>`}; },
+  bgFor: a => a.variant==='btn--inverted' ? '#022c4e' : '#f3f5f9',
+  docs: () => `<h2>.btn--hex</h2><p>Default is a plain rectangle outline. On hover, focus and active, <code>--cut</code> animates to a fixed point depth, so the sides turn into points. The height is fixed per size and the label never wraps, so the angle is identical for short and long labels.</p>
+   <table class="spec"><tr><td>lg</td><td>57px high · padding 0 24px · 18px text · point 14px</td></tr><tr><td>md</td><td>46px · 0 24px · 16px · point 14px</td></tr><tr><td>sm</td><td>32px · 0 16px · 14px · point 11px</td></tr><tr><td>Hover</td><td>Blue/500 fill, White text and ring</td></tr><tr><td>Active</td><td>White fill, Blue/500 text and ring</td></tr><tr><td>Border</td><td>1px ring</td></tr></table>
+   <p>In the canvas, “Hover” is forced with inline variables; in production the <code>:hover</code> and <code>:focus-visible</code> rules do it. Hover the live button to see the tween.</p>`},
+
+ {id:'btn-icon', grp:'Buttons', name:'Hex icon button', bg:'#000305', css:['icon'],
+  args:[{k:'size',l:'Size',d:'48px pagination, 40px social',t:'seg',o:[['','48px'],['btn--hex-icon--sm','40px']],v:''},
+        {k:'state',l:'State',d:'Hover fills Blue/500',t:'seg',o:[['default','Default'],['hover','Hover']],v:'default'}],
+  render: a => { const cls = ['btn--hex-icon', a.size].filter(Boolean).join(' ');
+    const hv = a.state==='hover' ? ' style="background:var(--blue-500)"' : '';
+    const ic = d => `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+    const b = (lab, d) => `<button class="${cls}" aria-label="${lab}"${hv}>${ic(d)}</button>`;
+    const v = b('Previous','M11 4L6 9l5 5') + b('Next','M7 4l5 5-5 5');
+    return {view: v, code: `<button class="${cls}" aria-label="Next">\n  <svg …></svg>\n</button>`}; },
+  docs: () => `<h2>.btn--hex-icon</h2><p>Regular pointy-top hexagon in a square box, so the percentage points never distort. Used for carousel arrows and social links.</p>
+   <table class="spec"><tr><td>Size</td><td>48px (default), 40px with <code>--sm</code></td></tr><tr><td>Ring</td><td>1px White</td></tr><tr><td>Hover</td><td>Blue/500 fill</td></tr><tr><td>Accessibility</td><td>Always pass <code>aria-label</code></td></tr></table>`}
+];
+
+
+
+/* ---------- non-hex components (delbros-components.css) ---------- */
+const CSRC = document.getElementById('cmp-src').textContent.trim();
+const SEC = n => { const parts = CSRC.split('/* @section '); const p = parts.find(x => x.startsWith(n + ' */')); return p ? ('/* ' + n + ' */' + p.slice(n.length + 3)).trimEnd() : ''; };
+const LOGO = (c, cls = 'navbar__logo') => `<svg class="${cls}" viewBox="0 0 196 36" role="img" aria-label="Delbros Group"><path d="M2 18L24 4l22 14-22 14z" fill="#4e5fa8"/><text x="24" y="23.5" text-anchor="middle" font-family="Georgia,serif" font-size="15" fill="#fff">D</text><text x="58" y="25" font-family="Georgia,'Times New Roman',serif" font-size="21" fill="${c}">Delbros Group</text></svg>`;
+const LOGO_CODE = (cls = 'navbar__logo') => `<img class="${cls}" src="delbros-logo.svg" alt="Delbros Group">`;
+const CARET = '<svg class="nav-link__caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5L6 8l4-3.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+const SEARCH = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.3"/></svg>';
+const BURGER = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.4"/></svg>';
+const CLOSE = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.4"/></svg>';
+const LINKS = [['about','About Us',true],['bu','Business Units',true],['impact','Our Impact',true],['news','News',true]];
+const MENU = {};   /* filled below from the Figma mobile menu so desktop and mobile match */
+/* navbar__mega-menu--mobile content, from Figma 6655:36793 */
+const MOB_LINKS = [['about','About Us'],['bu','Business Units'],['impact','Our Impact'],['news','News']];
+const MOB_MENU = {
+  about: [['Brand','Defining our core values and global vision.'],['Stewardship','Honoring eight decades of benevolent nation building.'],['People','Nurturing the collaborative talent driving our growth.']],
+  bu: [['Logistics & Transportation','80 years of logistics service via air, sea and land.'],['Agriculture','Agriculture innovation through advanced farming systems.'],['Technology','Investments in new tech and unconventional ideas.'],['Climate','A sustainable approach for a progressive future.'],['Investments','Long term strategic investments arm for Delbros Group.'],['Real Estate','Expansion solutions for infrastructure and land.'],['Hospitality','Lorem ipsum facilisis pretium volutpat a at nunc massa nec.']],
+  impact: [['Sustainable Development Goals','We are committed to be sustainably responsible through our goals.'],['Gender Equality','We work towards a fair and socially inclusive environment.'],['Foundations We Support','We support different organizations that align with our mission.'],['ESG','We contribute to a better society through ethical corporate policies.']],
+  news: [['News','The latest updates on everything about Delbros Group'],['Archives & Memorabilia','Take a look back into our history spanning 80 years']]
+};
+Object.assign(MENU, MOB_MENU);
+const navLinks = (active, open, inv) => LINKS.map(([k, l, dd]) => `    <li><a class="nav-link${inv ? ' nav-link--inverted' : ''}${active === k ? ' is-active' : ''}" href="#"${dd ? ` aria-controls="mega-${k}" aria-expanded="${open === k}"` : ''}>${esc(l)}${dd ? ' ' + CARET : ''}</a></li>`).join('\n');
+function navbarHTML(a, logo) {
+  const cls = ['navbar', a.variant === 'minimized' ? 'navbar--minimized' : '', a.scroll === 'scrolled' ? 'navbar--scrolled' : '', a.bp === 'mobile' ? 'navbar--compact' : ''].filter(Boolean).join(' ');
+  const inv = true;   /* the bar is white in every state: dark logo + links */
+  return `<header class="${cls}">\n  ${logo(inv ? '#1e2b5c' : '#ffffff')}\n  <ul class="navbar__menu">\n${navLinks(a.active, a.open, inv)}\n  </ul>\n  <div class="navbar__actions">\n    <button class="navbar__icon-btn" aria-label="Search" aria-controls="site-search" aria-expanded="false">${SEARCH}</button>\n    <button class="navbar__icon-btn navbar__toggle" aria-label="${a.menu === 'open' ? 'Close' : 'Open'} menu" aria-expanded="${a.menu === 'open'}">${a.menu === 'open' ? CLOSE : BURGER}</button>\n  </div>\n</header>`;
+}
+const megaHTML = (t, hover, hidden) => `<div class="mega-menu" id="mega-${t}"${hidden ? ' hidden' : ''}>\n  <ul class="mega-menu__grid">\n${MENU[t].map(([h, d], i) => `    <li><a class="mega-menu__link${hover && i === 0 ? ' is-hover' : ''}" href="#"><span><span class="mega-menu__title">${esc(h)}</span><span class="mega-menu__desc">${esc(d)}</span></span></a></li>`).join('\n')}\n  </ul>\n</div>`;
+const ACC = open => `<details class="hex accordion--hex"${open ? ' open' : ''}>\n    <summary>Site Map <svg class="accordion__caret" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>\n    <div class="accordion__panel">\n      <div><b>About Us</b><br>Brand<br>Stewardship<br>People<br>Highlights</div>\n      <div><b>Business Units</b><br>Logistics &amp; Transportation<br>Agriculture<br>Hospitality<br>Technology<br>Climate<br>Investments<br>Real Estate</div>\n    </div>\n  </details>`;
+const SYS = [['Blue/500','#005FAB','Primary, links, hover'],['Blue/950','#000305','Text, dark surfaces'],['White','#FFFFFF','Surfaces, text on dark'],['Blue/600','#01467D','Pressed, switch on'],['Gray/50','#B1B8C7','Muted text, outlines'],['Black','#000000','Image scrims 20–30%'],
+  ['Blue/700','#022C4E','Active nav link'],['Blue/200','#36A4FF','Link hover'],['Gray/100','#98A0B2','Descriptions, captions'],['Gray/200','#7F899D','Inactive sub-nav link'],['Ocean Blue/100','#DEE6F8','Dividers'],['Ocean Blue/200','#B9C9EF','Borders'],
+  ['Ocean Blue/300','#94ADE6','Tint fills'],['Electric Green/500','#E0E722','Highlight accent'],['Emerald Green/500','#00936D','Climate'],['Primary/Gray/300','#D2D5DA','Switch off track']];
+const RAMPS = [['Gray',['#B1B8C7','#98A0B2','#7F899D','#697285','#575D69','#43474F','#373A3F','#2B2C2F','#1E1F20','#111111']],['Blue',['#92CEFF','#64BBFF','#36A4FF','#0891FF','#0078D9','#005FAB','#01467D','#022C4E','#011321','#000305','#000305']],
+  ['Grape Purple',['#FBFBFE','#FBFBFE','#EBEAF8','#C9C8EC','#A9A6E0','#8986D2','#6B67C4','#4E4AB3','#413E91','#33316F','#26254E']],['Ocean Blue',['#FBFCFE','#DEE6F8','#B9C9EF','#94ADE6','#7191DB','#4E76D0','#355EBC','#2D4D96','#233B72','#19294D','#0F172A']],
+  ['Sunny Yellow',['#FFF8E6','#FFEAB8','#FFDE8A','#FFD15C','#FFC42E','#FFB600','#D09502','#A17503','#735303','#453202','#191201']],['Orange',['#FFC378','#FFC378','#FFD474','#FEB447','#FBA51C','#E48C05','#B67006','#885506','#5B3A05','#2E1D03','#050300']],
+  ['Ruby Red',['#FFFBFA','#FFFBFA','#FFD9CE','#FFB5A0','#FE9273','#FC6E47','#F94D1D','#E03808','#B22D08','#842207','#581806']],['Electric Green',['#FEFEF1','#F9FBC6','#F3F79C','#EEF372','#E7ED4A','#E0E722','#BDC418','#949915','#6C7010','#44460B','#1E1F05']],
+  ['Pastel Teal',['#FBFEFD','#DDF8EC','#B6F1D7','#90E9C2','#6CDFAD','#48D597','#2FC181','#289A69','#20744F','#164F36','#0D2B1E']],['Emerald Green',['#7AFFDE','#4CFFD0','#1EFFC6','#00EFB1','#00C190','#00936D','#01654B','#013729','#000A07','#000504','#000504']]];
+const lumi = h => { const v = [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+const TYPE = {
+  headers: [['h1','.h1','60','60'],['h2','.h2','48','48'],['h3','.h3','44','44'],['h4','.h4','40','40'],['h5','.h5','32','28'],['h6','.h6','28','14']],
+  display: [['h1.display','.display-1','60','60'],['h2.display','.display-2','54','54'],['h3.display','.display-3','48','48'],['h4.display','.display-4','44','44'],['h5.display','.display-5','40','40']],
+  paragraph: [['p.xl','.p-xl','20','22'],['p.lg','.p-lg','18','20'],['p.md','.p-md','16','18'],['p.sm','.p-sm','14','16']],
+  small: [['caption.lg','.caption-lg','16','16'],['caption.md','.caption-md','14','14'],['caption.sm','.caption-sm','12','12'],['label.lg','.label-lg','18','18'],['label.md','.label-md','16','16'],['label.sm','.label-sm','14','14']]
+};
+const W = '<div class="demo-wide">', WE = '</div>';
+
+/* ---------- search overlay + live navigation (prototype interactions) ---------- */
+const SUGG = ['Check out our newest shipping solutions','Locate the best logistics providers near you','Uncover essential shipping routes and hubs','Read testimonials from satisfied clients','Plan your next shipment with our expert team','Access special offers on freight services','Explore local warehousing options available','Discover upcoming logistics conferences and seminars'];
+const PAGES = [...MENU.bu, ...MENU.about, ...MENU.impact, ...MENU.news, ['Careers','Our story and open roles at Delbros Group.'],
+  ['Delbros Group donates mobile facilities to support the Philippine Air Force gender development and COVID response efforts','The Delbros Group formally donated two (2) Mobile COVID-19 Offices to improve the health assistance and disaster response of the Philippine Air Force (PAF).'],
+  ['New shipping solutions for every route','Air, sea and land freight from one logistics partner.'], ['Warehousing and storage','Local warehousing options for importers and exporters.']];
+const S24 = '<svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="1.5"/></svg>';
+const X24 = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.5"/></svg>';
+const reEsc = q => q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hiQ = (t, q) => q ? esc(t).replace(new RegExp('(' + reEsc(esc(q)) + ')', 'ig'), '<mark>$1</mark>') : esc(t);
+const suggFor = q => { const l = q.trim().toLowerCase(); const m = l ? SUGG.filter(s => s.toLowerCase().includes(l)) : SUGG; return m.length ? m : [`Search for “${q.trim()}”`]; };
+const suggItems = q => suggFor(q).map(s => `      <li><button class="search__suggestion" type="button">${hiQ(s, q.trim())}</button></li>`).join('\n');
+const findPages = q => { const l = q.trim().toLowerCase(); return l ? PAGES.filter(([h, d]) => (h + ' ' + d).toLowerCase().includes(l)) : []; };
+function searchHTML(o) {
+  const open = o.state !== 'closed', filled = o.state === 'filled';
+  return `<div class="search-overlay${o.compact ? ' search-overlay--compact' : ''}" id="site-search" role="dialog" aria-modal="true" aria-label="Search"${open ? '' : ' hidden'}>
+  <form class="search${filled ? ' is-filled' : ''}" role="search" action="/search">
+    <div class="search__field">
+      <label class="search__label">${S24}<input class="search__input" type="search" name="q" placeholder="Search" autocomplete="off" aria-label="Search the site" value="${esc(o.q || '')}"></label>
+      <button class="search__close" type="button" aria-label="Close search">${X24}</button>
+    </div>
+    <ul class="search__suggestions" aria-label="Suggestions"${filled ? '' : ' hidden'}>
+${suggItems(o.q || '')}
+    </ul>
+  </form>
+</div>`;
+}
+const EMPTY = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M19 6h20l14 14v20L39 54H19L5 40V20z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="22" cy="30" r="2.5" fill="currentColor"/><circle cx="29" cy="30" r="2.5" fill="currentColor"/><circle cx="36" cy="30" r="2.5" fill="currentColor"/><path d="M46 47l12 12" stroke="currentColor" stroke-width="5"/></svg>';
+const FILTER = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.3"/></svg>';
+function resultsHTML(q) {
+  const r = findPages(q), n = r.length;
+  return `<section class="search-hero">
+  <form class="search" role="search" action="/search">
+    <div class="search__field"><label class="search__label">${S24}<input class="search__input" type="search" name="q" placeholder="Search" aria-label="Search the site" value="${esc(q)}"></label></div>
+  </form>
+</section>
+<section class="search-body">
+  <div class="search-body__bar">
+    <p class="search-body__count" aria-live="polite">Found <b>${n}</b> result${n === 1 ? '' : 's'} for <b>“${esc(q)}”</b></p>
+    <button class="search-body__filter" type="button">Filter search ${FILTER}</button>
+  </div>
+${n ? `  <ul class="search-results">\n${r.map(([h, d]) => `    <li><a href="#"><h3 class="search-result__title">${hiQ(h, q.trim())}</h3><p class="search-result__text">${esc(d)}</p></a></li>`).join('\n')}\n  </ul>` : `  <div class="search-empty">${EMPTY}<p>No matching results</p></div>`}
+</section>`;
+}
+const SEARCH_JS = `<script>
+/* Search overlay — matches the Figma prototype:
+   navbar search → open (instant, field focused) · click or type → suggestions · pick / Enter → /search?q=
+   × , click outside or Esc → close */
+const overlay = document.getElementById('site-search');
+const form = overlay.querySelector('.search');
+const input = overlay.querySelector('.search__input');
+const list = overlay.querySelector('.search__suggestions');
+const opener = document.querySelector('[aria-controls="site-search"]');
+function openSearch() { overlay.hidden = false; opener?.setAttribute('aria-expanded', 'true'); input.focus(); }
+function closeSearch() {
+  overlay.hidden = true; form.classList.remove('is-filled'); list.hidden = true;
+  opener?.setAttribute('aria-expanded', 'false'); opener?.focus();
+}
+opener?.addEventListener('click', openSearch);
+overlay.querySelector('.search__close').addEventListener('click', closeSearch);
+overlay.addEventListener('click', e => { if (e.target === overlay) closeSearch(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !overlay.hidden) closeSearch(); });
+const showSuggestions = () => { form.classList.add('is-filled'); list.hidden = false; };
+input.addEventListener('click', showSuggestions);   /* prototype: click field → modal-filled */
+input.addEventListener('input', () => {
+  showSuggestions();
+  const q = input.value.trim().toLowerCase();
+  list.querySelectorAll('li').forEach(li => { li.hidden = !!q && !li.textContent.toLowerCase().includes(q); });
+});
+list.addEventListener('click', e => {
+  const b = e.target.closest('.search__suggestion'); if (!b) return;
+  input.value = b.textContent; form.submit();
+});
+<\/script>`;
+const NAV_JS = `<script>
+/* Navbar — matches the Figma prototype:
+   scroll → .navbar--scrolled (300ms) · hover a dropdown link → its mega menu (instant)
+   leave the bar + menu → close · click / Enter also toggles (touch + keyboard) */
+const wrap = document.querySelector('.navbar-wrap');
+const bar = wrap.querySelector('.navbar');
+const links = wrap.querySelectorAll('.nav-link[aria-controls]');
+addEventListener('scroll', () => bar.classList.toggle('navbar--scrolled', scrollY > 8), { passive: true });
+function openMenu(link) {
+  links.forEach(l => {
+    const on = l === link;
+    l.setAttribute('aria-expanded', on);
+    document.getElementById(l.getAttribute('aria-controls')).hidden = !on;
+  });
+}
+links.forEach(l => {
+  l.addEventListener('mouseenter', () => openMenu(l));
+  l.addEventListener('click', e => { e.preventDefault(); openMenu(l.getAttribute('aria-expanded') === 'true' ? null : l); });
+});
+wrap.querySelectorAll('.nav-link:not([aria-controls])').forEach(l => l.addEventListener('mouseenter', () => openMenu(null)));
+wrap.addEventListener('mouseleave', () => openMenu(null));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(null); });
+<\/script>`;
+const MOB_JS = `<script>
+/* Mobile nav — always white; scroll shrinks the bar (300ms); hamburger toggles the panel;
+   a parent link opens its pages (300ms) */
+const nav = document.querySelector('.nav-mobile');
+addEventListener('scroll', () => nav.classList.toggle('nav-mobile--scrolled', scrollY > 8), { passive: true });
+const toggle = nav.querySelector('.nav-mobile__toggle');
+toggle.addEventListener('click', () => {
+  const open = nav.classList.toggle('is-expanded');
+  toggle.setAttribute('aria-expanded', open);
+  toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+});
+nav.querySelectorAll('.nav-mobile__group > .nav-link[aria-expanded]').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    const open = link.getAttribute('aria-expanded') !== 'true';
+    nav.querySelectorAll('.nav-mobile__group > .nav-link[aria-expanded]').forEach(l => l.setAttribute('aria-expanded', 'false'));
+    link.setAttribute('aria-expanded', open);
+  });
+});
+<\/script>`;
+const COOKIE_JS = `<script>
+/* Cookie dialog tabs — Details / About swap the body (tabs only, no navigation) */
+const dlg = document.querySelector('.cookie');
+dlg.querySelectorAll('.cookie__tab').forEach((tab, i, tabs) => tab.addEventListener('click', () => {
+  tabs.forEach(t => t.setAttribute('aria-selected', t === tab));
+  dlg.querySelectorAll('.cookie__panel').forEach((p, j) => { p.hidden = j !== i; });
+  fade();
+}));
+/* bottom fade: shown while there is more to scroll, hidden at the end (Marketing) */
+const body = dlg.querySelector('.cookie__body');
+const fade = () => body.classList.toggle('is-end', body.scrollTop + body.clientHeight >= body.scrollHeight - 2);
+body.addEventListener('scroll', fade, { passive: true });
+fade();
+<\/script>`;
+const SUB_JS = `<script>
+/* Sub-nav — "All Staff" / "Select Units" work like tabs; Select Units opens the unit filter; a unit link becomes active and scrolls to its section (300ms) */
+const sub = document.querySelector('.subnav');
+const [all, more] = sub.querySelectorAll('.subnav__action');
+function setExpanded(on) {   /* the two actions work like tabs */
+  sub.classList.toggle('is-expanded', on); more.setAttribute('aria-expanded', on);
+  more.classList.toggle('is-active', on); all.classList.toggle('is-active', !on);
+}
+all.addEventListener('click', () => setExpanded(false));
+more.addEventListener('click', () => setExpanded(!sub.classList.contains('is-expanded')));
+sub.querySelectorAll('.subnav-link').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  sub.querySelectorAll('.subnav-link').forEach(x => x.classList.toggle('is-active', x === a));
+  document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' });
+}));
+<\/script>`;
+/* preview wiring for any .search-overlay inside the stage (DOM only, so typing keeps focus) */
+function wireSearch(stage, api, h = {}) {
+  const ov = () => stage.querySelector('.search-overlay');
+  const fill = () => { const o = ov(); if (!o) return; o.querySelector('.search').classList.add('is-filled'); const l = o.querySelector('.search__suggestions'); l.hidden = false; l.innerHTML = suggItems(o.querySelector('.search__input').value); h.state && h.state('filled'); };
+  const open = () => { const o = ov(); if (!o) return; o.hidden = false; const b = stage.querySelector('[aria-controls="site-search"]'); b && b.setAttribute('aria-expanded', 'true'); h.state && h.state('open'); setTimeout(() => o.querySelector('.search__input').focus({preventScroll: true}), 0); };
+  const close = () => { const o = ov(); if (!o || o.hidden) return; o.hidden = true; o.querySelector('.search').classList.remove('is-filled'); o.querySelector('.search__suggestions').hidden = true; const b = stage.querySelector('[aria-controls="site-search"]'); b && b.setAttribute('aria-expanded', 'false'); h.state && h.state('closed'); };
+  const submit = q => { q = q.replace(/^Search for “|”$/g, ''); if (!q.trim()) return; h.submit ? h.submit(q) : close(); };
+  const o = {signal: api.signal};
+  stage.addEventListener('click', e => {
+    if (e.target.closest('[aria-controls="site-search"]')) { e.preventDefault(); open(); return; }
+    if (e.target.closest('.search__close')) { close(); return; }
+    if (e.target.classList.contains('search-overlay')) { close(); return; }
+    const s = e.target.closest('.search__suggestion'); if (s) submit(s.textContent);
+  }, o);
+  stage.addEventListener('pointerup', e => { if (e.target.matches('.search-overlay .search__input') && !e.target.closest('.is-filled')) fill(); }, o);
+  stage.addEventListener('input', e => { if (!e.target.matches('.search-overlay .search__input')) return; if (!e.target.closest('.is-filled')) fill(); const l = ov().querySelector('.search__suggestions'); l.innerHTML = suggItems(e.target.value); h.query && h.query(e.target.value); }, o);
+  stage.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('.search__input')) { e.preventDefault(); submit(e.target.value); }
+  }, o);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }, o);
+  return {open, close};
+}
+const note = (stage, msg) => { const n = stage.querySelector('.demo-note'); if (!n) return; n.textContent = msg; n.hidden = false; clearTimeout(note.t); note.t = setTimeout(() => n.hidden = true, 2600); };
+
+const mobGroups = t => MOB_LINKS.map(([k, l]) => { const open = t === k, dd = true; return `      <div class="nav-mobile__group">\n        <a class="nav-link nav-link--inverted" href="#"${dd ? ` aria-expanded="${open}"` : ''}>${esc(l)}${dd ? ' ' + CARET : ''}</a>${dd && MOB_MENU[k] ? `\n        <div class="nav-mobile__sub"><div>\n${MOB_MENU[k].map(([h, d]) => `          <a class="nav-mobile__item" href="#"><b>${esc(h)}</b><span>${esc(d)}</span></a>`).join('\n')}\n        </div></div>` : ''}\n      </div>`; }).join('\n');
+
+const S2 = [
+ {id:'colors', grp:'Foundations', name:'Colour tokens', bg:'#ffffff', wide:true, css:['c:tokens'],
+  args:[{k:'set',l:'Set',d:'System colours or all brand ramps',t:'seg',o:[['system','System colours'],['ramps','Brand ramps']],v:'system'}],
+  render: a => {
+    const v = a.set === 'system'
+      ? `<div class="demo-sw">${SYS.map(([n,h,r]) => `<div class="demo-sw__i"><i style="background:${h}"></i><b>${n}</b><code>${h}</code><span>${r}</span></div>`).join('')}</div>`
+      : `<div class="demo-ramps"><div></div>${['50','100','200','300','400','500','600','700','800','900','950'].map(s => `<em>${s}</em>`).join('')}${RAMPS.map(([n, hs]) => `<b>${n}</b>` + Array.from({length: 11}, (_, i) => hs[i] ? `<i style="background:${hs[i]};color:${lumi(hs[i]) < .4 ? '#fff' : '#000305'}">${hs[i].slice(1)}</i>` : '<i class="none"></i>').join('')).join('')}</div>`;
+    return {view: W + v + WE, code: ':root {\n' + SYS.map(([n, h]) => `  --${n.toLowerCase().replace(/[ \/]+/g, '-')}: ${h.toLowerCase()};`).join('\n') + '\n}'};
+  },
+  docs: () => `<h2>Colour tokens</h2><p>Brand colours are Figma variables named <code>Brand/&lt;Ramp&gt;/&lt;Step&gt;</code>. The system set is what the 8 MVP pages actually use, ordered by role. Use the variables, not raw hex: the token cleanup bound most raw fills across the prototype flows.</p><p>Open decisions: Technology (#41B6E6), Real Estate (#2AD1C9) and Agriculture (#8CE2D0) accents are still raw hex; Primary/Gray/300 stays for now.</p>
+   <table class="spec"><tr><td>Primary</td><td>Blue/500 #005FAB</td></tr><tr><td>Text / dark</td><td>Blue/950 #000305</td></tr><tr><td>Surface</td><td>White #FFFFFF</td></tr><tr><td>Hover / active link</td><td>Blue/200 #36A4FF · Blue/700 #022C4E</td></tr><tr><td>Muted</td><td>Gray/50, Gray/100, Gray/200</td></tr><tr><td>Lines</td><td>Ocean Blue/100, /200</td></tr><tr><td>Duplicates flagged</td><td>Blue 900 = 950, Emerald 900 = 950, Orange, Grape, Ruby 50 = 100</td></tr></table>`},
+
+ {id:'typography', grp:'Foundations', name:'Typography', bg:'#ffffff', wide:true, css:['c:type'],
+  args:[{k:'g',l:'Group',d:'Type style group',t:'seg',o:[['headers','Headers'],['display','Display'],['paragraph','Paragraph'],['small','Caption & Label']],v:'headers'},
+        {k:'bp',l:'Breakpoint',d:'Mobile changes h5 and h6; Article shows long-form paragraphs',t:'seg',o:[['desktop','Desktop'],['mobile','Mobile']],v:'desktop'},
+        {k:'txt',l:'Sample',d:'Preview text',t:'text',v:'Moving the Philippines forward'}],
+  render: a => {
+    const rows = TYPE[a.g];
+    const v = `<div class="demo-type">${rows.map(([n, c, d, m]) => { const size = a.g === 'paragraph' ? d : (a.bp === 'mobile' ? m : d); return `<div class="demo-type__r"><span class="demo-type__m">${n}<br><small>${size}px${a.g === 'paragraph' ? ' · article ' + m : ''}</small></span><span class="${c.slice(1)}" style="font-size:${size}px;color:#000305">${esc(a.txt)}</span></div>`; }).join('')}</div>`;
+    return {view: W + v + WE, code: rows.map(([n, c]) => `<p class="${c.slice(1)}">${esc(a.txt)}</p>`).join('\n')};
+  },
+  docs: () => `<h2>Typography</h2><p>One family, Work Sans, at a fixed scale. Headers are Bold at 120% line-height; Display, Paragraph, Caption and Label are Regular at 120% / 140%. Letter-spacing is 0 for every style. Article paragraphs (inside <code>.article</code>) run one step larger for long reads.</p>
+   <table class="spec"><tr><td>Headers</td><td>60 · 48 · 44 · 40 · 32 · 28 (mobile h5 28, h6 14)</td></tr><tr><td>Display</td><td>60 · 54 · 48 · 44 · 40</td></tr><tr><td>Paragraph</td><td>20 · 18 · 16 · 14 (article 22 · 20 · 18 · 16)</td></tr><tr><td>Caption</td><td>16 · 14 · 12</td></tr><tr><td>Label</td><td>18 · 16 · 14</td></tr><tr><td>Sub-nav action labels</td><td>Hanken Grotesk SemiBold 12/16, uppercase (only non-Work Sans face; confirm)</td></tr></table>`},
+
+ {id:'nav-link', grp:'Navigation', name:'Menu link', bg:'#022c4e', css:['c:menu-link'],
+  args:[{k:'state',l:'State',d:'Default, Hover or Active',t:'seg',o:[['default','Default'],['hover','Hover'],['active','Active']],v:'default'},
+        {k:'inv',l:'Inverted',d:'Dark label for white bars',t:'seg',o:[['0','False'],['1','True']],v:'0'},
+        {k:'dd',l:'Dropdown arrow',d:'12px caret, 6px gap',t:'seg',o:[['1','Show'],['0','Hide']],v:'1'},
+        {k:'label',l:'Label',d:'Link text',t:'text',v:'Business Units'}],
+  bgFor: a => a.inv === '1' ? '#ffffff' : '#022c4e',
+  render: a => { const cls = ['nav-link', a.inv === '1' ? 'nav-link--inverted' : '', a.state === 'hover' ? 'is-hover' : '', a.state === 'active' ? 'is-active' : ''].filter(Boolean).join(' ');
+    const h = `<a class="${cls}" href="#"${a.dd === '1' ? ' aria-expanded="false"' : ''}>${esc(a.label)}${a.dd === '1' ? ' ' + CARET : ''}</a>`;
+    return {view: h, code: h.replace(' is-hover', '')}; },
+  docs: () => `<h2>navbar__menu-link</h2><p>The text link used in the navbar and menus. On dropdown links the caret flips when <code>aria-expanded="true"</code>.</p>
+   <table class="spec"><tr><td>Type</td><td>Work Sans Regular 14/140%</td></tr><tr><td>Gap to caret</td><td>6px, caret 12 × 12</td></tr><tr><td>Default</td><td>White (Inverted Blue/950 #000305)</td></tr><tr><td>Hover</td><td>Blue/200 #36A4FF</td></tr><tr><td>Active</td><td>Blue/700 #022C4E + 2px bottom border</td></tr></table>`},
+
+ {id:'navbar', grp:'Navigation', name:'Navbar', bg:'#000305', wide:true, css:['c:menu-link','c:navbar','c:mega-menu','c:search'],
+  args:[{k:'variant',l:'Variant',d:'White-filled in every state; Minimized hides the links',t:'seg',o:[['default','Default'],['minimized','Minimized']],v:'default'},
+        {k:'scroll',l:'Interaction',d:'Scroll the preview: past 8px the bar shrinks 96 → 72 (mobile 60 → 52, Minimized 44)',t:'seg',o:[['default','Default'],['scrolled','Scrolled']],v:'default'},
+        {k:'bp',l:'Breakpoint',d:'Mobile = .navbar--compact (media query below 834px)',t:'seg',o:[['desktop','Desktop'],['mobile','Mobile']],v:'desktop'},
+        {k:'open',l:'Mega menu',d:'Hover a menu link in the preview',t:'select',o:[['none','Closed'],['about','About Us'],['bu','Business Units'],['impact','Our Impact'],['news','News']],v:'none'},
+        {k:'menu',l:'Mobile menu',d:'Hamburger on Mobile / Minimized',t:'seg',o:[['closed','Closed'],['open','Open']],v:'closed'},
+        {k:'search',l:'Search',d:'Press the magnifier in the preview',t:'seg',o:[['closed','Closed'],['open','Open'],['filled','Suggestions']],v:'closed'},
+        {k:'active',l:'Active link',d:'Current section',t:'select',o:[['none','None'],['about','About Us'],['bu','Business Units'],['impact','Our Impact'],['news','News']],v:'none'}],
+  render: a => {
+    const compact = a.bp === 'mobile', burger = compact || a.variant === 'minimized', mega = !burger && a.open !== 'none';
+    const bar = logo => navbarHTML({...a, open: mega ? a.open : 'none'}, logo);
+    const panels = (hideAll) => ['about','bu','impact','news'].map(t => megaHTML(t, false, hideAll || !mega || a.open !== t)).join('\n');
+    const mob = burger && a.menu === 'open' ? `\n<nav class="nav-mobile is-expanded"><div class="nav-mobile__panel">\n${mobGroups('none')}\n</div></nav>` : '';
+    const view = `<div class="demo-wide demo-frame"><div class="demo-page demo-hero" style="height:520px"><div class="navbar-wrap">${bar(c => LOGO(c))}${burger ? mob : '\n' + panels(false)}</div><div class="demo-fill"><span class="demo-hint">Scroll here · hover a menu link · press search</span></div></div>${searchHTML({state: a.search, q: '', compact})}<p class="demo-note" hidden></p></div>`;
+    const code = `<div class="navbar-wrap">\n${bar(() => LOGO_CODE())}\n${panels(true)}\n</div>\n\n${searchHTML({state: 'closed', q: ''})}\n\n${NAV_JS}\n\n${SEARCH_JS}`;
+    return {view, code}; },
+  on: (stage, api) => {
+    const o = {signal: api.signal}, A = api.args;
+    const setOpen = k => { if (A().bp === 'mobile' || A().variant === 'minimized') return;
+      stage.querySelectorAll('.navbar .nav-link[aria-controls]').forEach(l => { const on = l.getAttribute('aria-controls') === 'mega-' + k; l.setAttribute('aria-expanded', on); const p = stage.querySelector('#' + l.getAttribute('aria-controls')); if (p) p.hidden = !on; });
+      api.quiet('open', k || 'none'); };
+    stage.addEventListener('mouseover', e => {
+      const l = e.target.closest('.navbar .nav-link'); if (l) { const c = l.getAttribute('aria-controls'); setOpen(c ? c.slice(5) : null); return; }
+      if (!e.target.closest('.navbar-wrap')) setOpen(null);
+    }, o);
+    stage.addEventListener('mouseleave', () => setOpen(null), o);
+    stage.addEventListener('click', e => {
+      const l = e.target.closest('.navbar .nav-link[aria-controls]'); if (l) { setOpen(l.getAttribute('aria-expanded') === 'true' ? null : l.getAttribute('aria-controls').slice(5)); return; }
+      if (e.target.closest('.navbar__toggle')) { api.set('menu', A().menu === 'open' ? 'closed' : 'open'); return; }
+      if (e.target.closest('.mega-menu__link, .nav-mobile__item')) note(stage, 'Goes to that page (instant). Links are inert in this preview.');
+      const g = e.target.closest('.nav-mobile__group > .nav-link[aria-expanded]'); if (g) { const on = g.getAttribute('aria-expanded') !== 'true'; stage.querySelectorAll('.nav-mobile__group > .nav-link[aria-expanded]').forEach(x => x.setAttribute('aria-expanded', 'false')); g.setAttribute('aria-expanded', on); }
+    }, o);
+    stage.addEventListener('scroll', e => { if (!e.target.classList || !e.target.classList.contains('demo-page')) return;
+      const on = e.target.scrollTop > 8, n = stage.querySelector('.navbar'); if (n) n.classList.toggle('navbar--scrolled', on); api.quiet('scroll', on ? 'scrolled' : 'default'); }, {capture: true, signal: api.signal});
+    wireSearch(stage, api, {state: s => api.quiet('search', s), submit: q => { stage.querySelector('.search__close').click(); note(stage, `Goes to the search landing page for “${q}”. See Search overlay › Results.`); }});
+  },
+  docs: () => `<h2>navbar</h2><p>Global top bar with the Delbros Group logo, primary links and search. It is always white-filled and gets slightly shorter once the page scrolls (96 → 72px desktop, 60 → 52px mobile). The preview is live: scroll it, hover a menu link to open its mega menu, or press the magnifier to open the search overlay.</p>
+   <h3>Prototype interactions</h3><table class="spec2"><tr><th>Trigger</th><th>Result</th><th>Animation</th></tr>
+   <tr><td>Page scroll</td><td>Scrolled state (<code>.navbar--scrolled</code>): height only, stays white</td><td>Smart animate 300ms linear</td></tr>
+   <tr><td>Hover navbar__menu-link</td><td>Hover colour; dropdown links open their mega menu</td><td>Instant</td></tr>
+   <tr><td>Click MagnifyingGlass</td><td>Open search overlay, centred, closes on outside click</td><td>Instant</td></tr>
+   <tr><td>Click hamburger (Mobile, Minimized)</td><td>Open mobile menu overlay</td><td>Instant</td></tr>
+   <tr><td>Click logo</td><td>Home</td><td>Smart animate 300ms linear</td></tr></table>
+   <p>Code adds keyboard support the prototype can't show: Enter opens a mega menu, Esc closes menus and search.</p>
+   <table class="spec"><tr><td>Desktop</td><td>96 tall (Scrolled 72) · padding 0 32</td></tr><tr><td>Mobile</td><td>60 tall (Scrolled 52; Minimized Scrolled 44) · padding 0 16</td></tr><tr><td>Background</td><td>White in every state (Default and Scrolled)</td></tr><tr><td>Logo + links</td><td>Blue/950 #000305</td></tr><tr><td>Effect</td><td>Background blur 12px, every variant</td></tr><tr><td>Links</td><td>navbar__menu-link, gap 24</td></tr><tr><td>Scroll threshold</td><td>8px (code)</td></tr><tr><td>Breakpoint</td><td>Below 834px the menu swaps to nav--mobile</td></tr></table>`},
+
+ {id:'mega-menu', grp:'Navigation', name:'Mega menu', bg:'#f3f5f9', wide:true, css:['c:mega-menu'],
+  args:[{k:'t',l:'Target',d:'Hover a link in the bar; same pages as the mobile menu',t:'seg',o:[['about','About Us'],['bu','Business Units'],['impact','Our Impact'],['news','News']],v:'bu'},
+        {k:'hover',l:'First link',d:'Shows the hover hex-fill (hover any link in the preview)',t:'seg',o:[['0','Default'],['1','Hover']],v:'0'}],
+  render: a => { const nav = navbarHTML({variant:'default', scroll:'default', bp:'desktop', active:'none', open:a.t}, c => LOGO(c));
+    return {view: `<div class="demo-wide demo-shadow demo-frame">${nav}${megaHTML(a.t, a.hover === '1')}<p class="demo-note" hidden></p></div>`, code: megaHTML(a.t, false)}; },
+  on: (stage, api) => {
+    stage.addEventListener('mouseover', e => { const l = e.target.closest('.nav-link[aria-controls]'); if (l) { const t = l.getAttribute('aria-controls').slice(5); if (t !== api.args().t) api.set('t', t); } }, {signal: api.signal});
+    stage.addEventListener('click', e => { const l = e.target.closest('.nav-link[aria-controls]'); if (l) { const t = l.getAttribute('aria-controls').slice(5); if (t !== api.args().t) api.set('t', t); return; }
+      if (e.target.closest('.mega-menu__link')) note(stage, 'Goes to that page. Links are inert in this preview.'); }, {signal: api.signal});
+  },
+  docs: () => `<h2>Mega menu</h2><p>Dropdown panel under the navbar: a 3-column grid of destinations, each with a title and one-line description. It opens when its navbar link is hovered (set <code>aria-expanded="true"</code> on that link) and closes when the pointer leaves the bar and panel. Hover the bar links in the preview to switch panels.</p>
+   <h3>Prototype interactions</h3><table class="spec2"><tr><th>Trigger</th><th>Result</th><th>Animation</th></tr>
+   <tr><td>Hover navbar link</td><td>Opens its panel</td><td>Instant</td></tr>
+   <tr><td>Hover mega-menu__link</td><td>Hex-fill + Blue/500 title</td><td>Smart animate 300ms linear</td></tr>
+   <tr><td>Click mega-menu__link</td><td>Navigate to the page</td><td>Instant</td></tr></table>
+   <table class="spec"><tr><td>Panel</td><td>White, 1px Ocean Blue/100 divider under the bar</td></tr><tr><td>Grid</td><td>3 columns × 320px, gap 24</td></tr><tr><td>mega-menu__link</td><td>Padding 24, gap 12; hover hex-fill Blue/50 @ 10%, 16px cut</td></tr><tr><td>Title</td><td>14/140% Blue/950, hover Blue/500</td></tr><tr><td>Description</td><td>12/140% Gray/100 #98A0B2</td></tr><tr><td>Targets</td><td>About Us (3), Business Units (7), Our Impact (4), News (2), same pages and copy as the mobile menu</td></tr><tr><td>Content flags</td><td>Hospitality copy is lorem ipsum. Our Impact and News panels were faded in Figma; shown here by request (2026-12-11)</td></tr></table>`},
+
+ {id:'nav-mobile', grp:'Navigation', name:'Mobile navigation', bg:'#000305', css:['c:menu-link','c:nav-mobile','c:search'],
+  args:[{k:'state',l:'State',d:'Tap the hamburger in the preview',t:'seg',o:[['default','Default'],['expanded','Expanded']],v:'expanded'},
+        {k:'t',l:'Target',d:'Tap a section in the preview to open its pages',t:'seg',o:[['none','Default'],['about','About Us'],['bu','Business Units'],['impact','Our Impact'],['news','News']],v:'bu'},
+        {k:'variant',l:'Variant',d:'White-filled in every state; Minimized scrolls to 44',t:'seg',o:[['default','Default'],['minimized','Minimized']],v:'default'},
+        {k:'scroll',l:'Interaction',d:'Scroll the preview (menu closed): 60 → 52, Minimized 44',t:'seg',o:[['default','Default'],['scrolled','Scrolled']],v:'default'},
+        {k:'search',l:'Search',d:'Tap the magnifier in the open menu',t:'seg',o:[['closed','Closed'],['open','Open'],['filled','Suggestions']],v:'closed'}],
+  render: a => {
+    const ex = a.state === 'expanded', dark = true;
+    const cls = ['nav-mobile', a.variant === 'minimized' ? 'nav-mobile--minimized' : '', a.scroll === 'scrolled' ? 'nav-mobile--scrolled' : '', ex ? 'is-expanded' : ''].filter(Boolean).join(' ');
+    const h = logo => `<nav class="${cls}">\n  <div class="nav-mobile__bar">\n    ${logo(dark ? '#1e2b5c' : '#ffffff')}\n    <div class="nav-mobile__actions">\n      <button class="navbar__icon-btn" aria-label="Search" aria-controls="site-search" aria-expanded="false">${SEARCH}</button>\n      <button class="navbar__icon-btn nav-mobile__toggle" aria-label="${ex ? 'Close' : 'Open'} menu" aria-expanded="${ex}">${ex ? CLOSE : BURGER}</button>\n    </div>\n  </div>\n  <div class="nav-mobile__panel">\n${mobGroups(a.t)}\n  </div>\n</nav>`;
+    return {view: `<div class="demo-phone demo-frame"><div class="demo-page demo-hero" style="height:640px">${h(c => LOGO(c))}<div class="demo-fill"><span class="demo-hint">Close the menu, then scroll here</span></div></div>${searchHTML({state: a.search, q: '', compact: true})}<p class="demo-note" hidden></p></div>`, code: `${h(() => LOGO_CODE())}\n\n${MOB_JS}`}; },
+  on: (stage, api) => {
+    stage.addEventListener('click', e => {
+      if (e.target.closest('.nav-mobile__toggle')) { api.set('state', api.args().state === 'expanded' ? 'default' : 'expanded'); return; }
+      const g = e.target.closest('.nav-mobile__group > .nav-link[aria-expanded]');
+      if (g) { const on = g.getAttribute('aria-expanded') !== 'true'; stage.querySelectorAll('.nav-mobile__group > .nav-link[aria-expanded]').forEach(x => x.setAttribute('aria-expanded', 'false')); g.setAttribute('aria-expanded', on);
+        const k = MOB_LINKS.find(([, l]) => g.textContent.trim() === l); api.quiet('t', on && k ? k[0] : 'none'); return; }
+      if (e.target.closest('.nav-mobile__item, .nav-mobile__group > .nav-link')) note(stage, 'Goes to that page. Links are inert in this preview.');
+    }, {signal: api.signal});
+    stage.addEventListener('scroll', e => { if (!e.target.classList || !e.target.classList.contains('demo-page')) return;
+      const on = e.target.scrollTop > 8, n = stage.querySelector('.nav-mobile'); if (n) n.classList.toggle('nav-mobile--scrolled', on); api.quiet('scroll', on ? 'scrolled' : 'default'); }, {capture: true, signal: api.signal});
+    wireSearch(stage, api, {state: s => api.quiet('search', s), submit: q => { stage.querySelector('.search__close').click(); note(stage, `Goes to the search landing page for “${q}”.`); }});
+  },
+  docs: () => `<h2>nav--mobile + mobile mega menu</h2><p>Compact bar with the logo and a menu toggle. Expanding it shows the primary sections; each section with children opens in place, listing its pages with one-line descriptions. The preview is live: tap the hamburger, a section, or the magnifier.</p>
+   <h3>Prototype interactions</h3><table class="spec2"><tr><th>Trigger</th><th>Result</th><th>Animation</th></tr>
+   <tr><td>Page scroll</td><td>Bar shrinks 60 → 52 (stays white)</td><td>Smart animate 300ms linear</td></tr>
+   <tr><td>Click hamburger</td><td>Open menu overlay (× closes it)</td><td>Instant</td></tr>
+   <tr><td>Click CaretDown / section</td><td>Opens or closes that section's pages</td><td>Smart animate 300ms linear</td></tr>
+   <tr><td>Click a page</td><td>Navigate</td><td>Instant</td></tr>
+   <tr><td>Click magnifier</td><td>Search overlay (mobile layout)</td><td>Instant</td></tr></table>
+   <table class="spec"><tr><td>Bar</td><td>White in every state · 390 × 60 (Scrolled 52, Minimized Scrolled 44), padding 0 16 · search + menu icons, gap 16</td></tr><tr><td>Panel</td><td>navbar__mega-menu--mobile: White, 1px Ocean Blue/200 #B9C9EF top line, padding 32 16, sections gap 16</td></tr><tr><td>Section link</td><td>14/140% Blue/950, full width, 12px caret at the right</td></tr><tr><td>Open section</td><td>Blue/700 #022C4E text + caret, 1px Blue/700 underline across the row, 12 gap to its pages</td></tr><tr><td>Page link</td><td>mega-menu__link: padding 24, 12 apart · title 14/140% Blue/950 · description 12/140% Gray/100 #98A0B2, gap 8 · hover hex-fill</td></tr><tr><td>Targets</td><td>About Us (3), Business Units (7), Our Impact (4), News (2)</td></tr><tr><td>Sections</td><td>One open at a time (code)</td></tr><tr><td>Breakpoints</td><td>344–833px</td></tr></table>`},
+
+ {id:'subnav', grp:'Navigation', name:'Sub-navigation', bg:'#f3f5f9', wide:true, css:['c:subnav'],
+  args:[{k:'state',l:'State',d:'Click “Select Units” in the preview',t:'seg',o:[['collapsed','Collapsed'],['expanded','Expanded']],v:'expanded'},
+        {k:'active',l:'Active link',d:'Click a unit in the preview',t:'select',o:[['-1','None'],['0','Logistics & Transportation'],['1','Agriculture'],['2','Technology'],['3','Climate'],['4','Investments'],['5','Real Estate']],v:'-1'},
+        {k:'title',l:'Title',d:'Page name',t:'text',v:'Our People'}],
+  render: a => { const ex = a.state === 'expanded';
+    const units = ['Logistics & Transportation','Agriculture','Technology','Climate','Investments','Real Estate'];
+    const h = `<nav class="subnav${ex ? ' is-expanded' : ''}">\n  <div class="subnav__bar">\n    <h2 class="subnav__title">${esc(a.title)}</h2>\n    <div class="subnav__actions">\n      <button class="subnav__action${ex ? '' : ' is-active'}">All Staff</button>\n      <button class="subnav__action${ex ? ' is-active' : ''}" aria-expanded="${ex}">Select Units ${CARET.replace(' class="nav-link__caret"', '')}</button>\n    </div>\n  </div>\n  <div class="subnav__menu">\n${units.map((u, i) => `    <a class="subnav-link${String(i) === a.active ? ' is-active' : ''}" href="#unit-${i + 1}">${esc(u)}</a>`).join('\n')}\n  </div>\n</nav>`;
+    return {view: `<div class="demo-wide" style="background:#fff;padding:0 24px">${h}</div>`, code: `${h}\n\n${SUB_JS}`}; },
+  on: (stage, api) => {
+    stage.addEventListener('click', e => {
+      const m = e.target.closest('.subnav__action');
+      if (m) { const sub = stage.querySelector('.subnav'), more = stage.querySelector('.subnav__action[aria-expanded]');
+        const on = m === more ? !sub.classList.contains('is-expanded') : false;
+        sub.classList.toggle('is-expanded', on); more.setAttribute('aria-expanded', on);
+        stage.querySelectorAll('.subnav__action').forEach(x => x.classList.toggle('is-active', x === more ? on : !on));
+        api.quiet('state', on ? 'expanded' : 'collapsed'); return; }
+      const l = e.target.closest('.subnav-link');
+      if (l) { const all = [...stage.querySelectorAll('.subnav-link')]; all.forEach(x => x.classList.toggle('is-active', x === l)); api.quiet('active', String(all.indexOf(l))); }
+    }, {signal: api.signal});
+  },
+  docs: () => `<h2>subnav</h2><p>In-page bar on sub-pages such as Our People. The title sits left, quick actions right; "Select Units" expands a filter of sub-navbar menu links. The preview is live: open the filter and pick a unit.</p>
+   <h3>Prototype interactions</h3><table class="spec2"><tr><th>Trigger</th><th>Result</th><th>Animation</th></tr>
+   <tr><td>Click sub-navbar__menu-link</td><td>Becomes Active and scrolls to its section</td><td>Scroll animate 300ms linear</td></tr>
+   <tr><td>Click “Select Units”</td><td>Expands the unit filter; Select Units becomes active</td><td>Instant</td></tr>\n   <tr><td>Click “All Staff”</td><td>Collapses; All Staff becomes active</td><td>Instant</td></tr></table>
+   <table class="spec"><tr><td>Size</td><td>Collapsed 802 × 52 · Expanded 802 × 136 (bar 52 + menu 84)</td></tr><tr><td>Bar</td><td>White, padding 12 0, gap 24, 1.5px Gray/50 #B1B8C7 lines top and bottom</td></tr><tr><td>Title</td><td>Work Sans Medium 18/140%, uppercase, Blue/950</td></tr><tr><td>Actions + unit links</td><td>sub-navbar__menu-link 12/140%, 24 gap · Inactive Regular Gray/200 #7F899D · Active Medium Blue/950 + 1px underline</td></tr><tr><td>Caret</td><td>12 × 12 black, flips when expanded</td></tr><tr><td>Unit menu</td><td>3 columns, gap 24, padding 12 0, 1.5px Gray/50 bottom line</td></tr></table>`},
+
+ {id:'search', grp:'Navigation', name:'Search overlay', bg:'#000305', wide:true, css:['c:search'],
+  args:[{k:'state',l:'State',d:'Search - modal (Open), modal-filled (Suggestions), landing page (Results)',t:'seg',o:[['closed','Closed'],['open','Open'],['filled','Suggestions'],['results','Results']],v:'open'},
+        {k:'q',l:'Query',d:'Type in the preview; try “ship” or “xyz” for the empty state',t:'text',v:''},
+        {k:'bp',l:'Breakpoint',d:'Compact = tablet + mobile (.search-overlay--compact, below 834px)',t:'seg',o:[['desktop','Desktop'],['compact','Compact']],v:'desktop'}],
+  render: a => {
+    const compact = a.bp === 'compact';
+    if (a.state === 'results') { const q = a.q.trim() || 'logistics';
+      return {view: `<div class="demo-wide demo-frame"><div class="demo-page" style="height:560px;background:#fff">${navbarHTML({variant:'default', scroll:'default', bp: compact ? 'mobile' : 'desktop', active:'none', open:'none'}, c => LOGO(c))}${resultsHTML(q)}</div><p class="demo-note" hidden></p></div>`, code: resultsHTML(q)}; }
+    const bar = navbarHTML({variant:'default', scroll:'default', bp: compact ? 'mobile' : 'desktop', active:'none', open:'none'}, c => LOGO(c));
+    return {view: `<div class="demo-wide demo-frame"><div class="demo-page demo-hero" style="height:560px">${bar}<div class="demo-fill"><span class="demo-hint">Press the magnifier to open search</span></div></div>${searchHTML({state: a.state, q: a.q, compact})}<p class="demo-note" hidden></p></div>`,
+      code: `<!-- navbar search button -->\n<button class="navbar__icon-btn" aria-label="Search" aria-controls="site-search" aria-expanded="false">…</button>\n\n${searchHTML({state: 'closed', q: ''})}\n\n${SEARCH_JS}`}; },
+  on: (stage, api) => {
+    wireSearch(stage, api, {state: s => api.quiet('state', s), query: q => api.quiet('q', q), submit: q => { api.quiet('q', q); api.set('state', 'results'); }});
+    stage.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.search-hero .search__input')) { e.preventDefault(); api.quiet('q', e.target.value); api.set('state', 'results'); } }, {signal: api.signal});
+    stage.addEventListener('click', e => { if (e.target.closest('.search-results a, .search-body__filter')) note(stage, e.target.closest('.search-body__filter') ? 'Filter search panel is not in the Figma prototype yet.' : 'Goes to that page. Links are inert in this preview.'); }, {signal: api.signal});
+  },
+  docs: () => `<h2>Search overlay</h2><p>Full-screen search opened from the navbar magnifier. A dark scrim covers the page and a hex search field sits at the top; focusing it shows suggestions, and picking one (or pressing Enter) goes to the search landing page with a result count and an empty state. The preview is live: open it, type, pick a suggestion, then search again from the results hero.</p>
+   <h3>Prototype interactions</h3><table class="spec2"><tr><th>Trigger</th><th>Result</th><th>Animation</th></tr>
+   <tr><td>Click navbar MagnifyingGlass</td><td>Open overlay “search - modal”, centred</td><td>Instant</td></tr>
+   <tr><td>Click input.field</td><td>Swap to “modal-filled” (suggestions)</td><td>Instant</td></tr>
+   <tr><td>Click field again / pick a suggestion</td><td>Navigate to “search - landing page”</td><td>Instant</td></tr>
+   <tr><td>Click input.close or outside</td><td>Close overlay</td><td>Instant</td></tr>
+   <tr><td>Landing page scroll</td><td>Navbar to Scrolled</td><td>Smart animate 300ms linear</td></tr></table>
+   <p>Code adds what the prototype can't show: Esc closes, typing filters the suggestions and highlights the match, Enter submits, and focus returns to the magnifier on close. Suggestion copy and result data are sample content from the Figma boards.</p>
+   <table class="spec"><tr><td>Scrim</td><td>Blue/950 #000305 @ 70%</td></tr><tr><td>Overlay padding</td><td>Desktop 64 112 112 · Tablet + mobile 48 24 112</td></tr><tr><td>Field</td><td>903 × 74 (compact full width × 58) · padding 0 32 (24) · gap 24 (16)</td></tr><tr><td>Chamfer</td><td>17 × 19px (compact 14 × 11), 2px White stroke</td></tr><tr><td>Fill</td><td>Empty #111111 · Filled Gray/800 #1E1F20</td></tr><tr><td>Suggestions</td><td>Gray/800, padding 16 32, gap 16, 16/140% White, hover Blue/200</td></tr><tr><td>Shadow</td><td>0 4 8 #0000000F, 0 0 4 #0000000A</td></tr><tr><td>Results hero</td><td>Blue/500, field Ocean Blue/200 58 tall</td></tr><tr><td>Results</td><td>“Found N results for “q”” 16/140% · title 20 bold uppercase · empty state icon + “No matching results”</td></tr></table>`},
+
+ {id:'card-body', grp:'Cards', name:'Card body', bg:'#000305', css:['c:card-body'],
+  args:[{k:'content',l:'Content',d:'Copy length',t:'seg',o:[['short','Short'],['medium','Medium'],['long','Long']],v:'medium'},
+        {k:'btn',l:'Button',d:'btn--hex md inverted',t:'seg',o:[['1','Show'],['0','Hide']],v:'1'},
+        {k:'w',l:'Width',d:'Card width in px',t:'range',min:320,max:760,v:605}],
+  render: a => { const txt = {short:'', medium:'Delbros has solidified its reputation as a trusted logistics partner across air, sea and land.', long:'Delbros has solidified its reputation as a trusted logistics partner across air, sea and land. Eight decades on, the group keeps building the infrastructure that moves the Philippines forward, with new routes and partners every year.'}[a.content];
+    const body = `<div class="card__body">\n    <h3 class="card__title">Logistics &amp; Transportation</h3>${txt ? `\n    <p class="card__text">${txt}</p>` : ''}${a.btn === '1' ? '\n    <a class="btn--hex btn--md btn--inverted" href="#">Learn More</a>' : ''}\n  </div>`;
+    return {view: `<article class="hex card--hex-vert-md" style="width:${a.w}px;padding:0;color:#fff"><div class="hex__media demo-img"></div><div class="hex__overlay" style="opacity:.6"></div><div class="hex__body">${body}</div></article>`,
+            code: `<article class="hex card--hex-vert-md">\n  <img class="hex__media" src="card.jpg" alt="">\n  <div class="hex__overlay"></div>\n  ${body.replace('<div class="card__body">', '<div class="hex__body card__body">')}\n</article>`}; },
+  docs: () => `<h2>card.card__body</h2><p>The slot content placed inside the vertical and horizontal hex cards: title, short copy and a hex button.</p>
+   <table class="spec"><tr><td>Layout</td><td>Vertical stack, gap 6, padding 32</td></tr><tr><td>Title</td><td>Work Sans Bold 44/130%, White, 12 below</td></tr><tr><td>Copy</td><td>14/140%, White, 16 below</td></tr><tr><td>Button</td><td>btn--hex md, inverted</td></tr></table>`},
+
+ {id:'cookie-btn', grp:'Buttons & controls', name:'Cookie dialog button', bg:'#ffffff', css:['c:cookie'],
+  args:[{k:'v',l:'Variant',d:'Primary, Secondary or Outlined',t:'seg',o:[['primary','Primary'],['secondary','Secondary'],['outlined','Outlined']],v:'primary'},
+        {k:'state',l:'State',d:'Active only exists on Outlined',t:'seg',o:[['default','Default'],['hover','Hover'],['active','Active']],v:'default'},
+        {k:'label',l:'Label',d:'Button text',t:'text',v:'Accept all cookies'}],
+  render: a => { const st = a.state === 'hover' ? ' is-hover' : (a.state === 'active' && a.v === 'outlined' ? ' is-active' : '');
+    const h = `<button class="cookie-btn cookie-btn--${a.v}${st}">${esc(a.label)}</button>`;
+    return {view: `<div style="width:292px;display:flex">${h}</div>`, code: h.replace(st, '')}; },
+  docs: () => `<h2>button.cookieDialogButton</h2><p>Pill buttons used in the cookie dialog footer. They stretch to share the row.</p>
+   <table class="spec"><tr><td>Size</td><td>292 × 44, padding 12, full pill</td></tr><tr><td>Type</td><td>Work Sans Regular 14/140%</td></tr><tr><td>Primary</td><td>Blue/500 fill, White text · Hover Blue/400 #0078D9</td></tr><tr><td>Secondary</td><td>1.5px Blue/950 stroke · Hover text Gray/700</td></tr><tr><td>Outlined</td><td>1px Gray/50 stroke, Gray/800 text · Hover / Active text Blue/500</td></tr></table>`},
+
+ {id:'switch', grp:'Buttons & controls', name:'Switch', bg:'#ffffff', css:['c:switch'],
+  args:[{k:'size',l:'Size',d:'S 36×20 · M 40×22 · L 44×24',t:'seg',o:[['sm','Small'],['md','Medium'],['lg','Large']],v:'md'},
+        {k:'on',l:'Status',d:'Checked state',t:'seg',o:[['1','On'],['0','Off']],v:'1'},
+        {k:'title',l:'Title',d:'Show title',t:'seg',o:[['1','Yes'],['0','No']],v:'1'},
+        {k:'copy',l:'Copy',d:'Show secondary line',t:'seg',o:[['1','Yes'],['0','No']],v:'1'}],
+  render: a => { const cls = 'switch' + (a.size !== 'md' ? ' switch--' + a.size : '');
+    const text = a.title === '1' ? `\n  <span>\n    <span class="switch__title">Title text goes here</span>${a.copy === '1' ? '\n    <span class="switch__copy">Secondary text line goes here</span>' : ''}\n  </span>` : '';
+    const h = `<label class="${cls}">\n  <input class="switch__input" type="checkbox"${a.on === '1' ? ' checked' : ''}${a.title === '1' ? '' : ' aria-label="Toggle"'}>\n  <span class="switch__track"></span>${text}\n</label>`;
+    return {view: h, code: h}; },
+  docs: () => `<h2>switch</h2><p>A real checkbox styled as a switch, so it works with keyboard and forms. Click the preview to toggle it.</p>
+   <table class="spec"><tr><td>Sizes</td><td>Small 36 × 20 · Medium 40 × 22 · Large 44 × 24</td></tr><tr><td>On</td><td>Blue/600 #01467D</td></tr><tr><td>Off</td><td>Primary/Gray/300 #D2D5DA</td></tr><tr><td>Knob</td><td>White, 2px inset</td></tr><tr><td>Title</td><td>Work Sans Medium 16/26 Blue/950</td></tr><tr><td>Copy</td><td>14/20 Gray/100 #98A0B2 · gap 12 to the track</td></tr></table>`},
+
+ {id:'cookie', grp:'Dialogs', name:'Cookie consent', bg:'#43474f', css:['c:cookie','c:switch'],
+  args:[{k:'tab',l:'Active tab',d:'Details or About',t:'seg',o:[['details','Details'],['about','About']],v:'details'},
+        {k:'pref',l:'Preference',d:'Preference cookies switch (toggle it in the preview)',t:'seg',o:[['0','Off'],['1','On']],v:'0'},
+        {k:'perf',l:'Performance',d:'Performance cookies switch',t:'seg',o:[['0','Off'],['1','On']],v:'0'},
+        {k:'mkt',l:'Marketing',d:'Marketing cookies switch',t:'seg',o:[['0','Off'],['1','On']],v:'0'}],
+  render: a => { const sw = (on, dis) => `<label class="switch"><input class="switch__input" type="checkbox"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="Allow"><span class="switch__track"></span></label>`;
+    const items = [['Necessary','Necessary cookies help make a website usable by enabling basic functions like page navigation and access to secure areas of the website. The website cannot function properly without these cookies.',true,false],
+      ['Preference','Preference cookies enable a website to remember information that changes the way the website behaves or looks, like your preferred language or the region that you are in.',a.pref === '1',false],
+      ['Performance','Performance cookies help website owners to understand how visitors interact with websites by collecting and reporting information anonymously.',a.perf === '1',false],
+      ['Marketing','Marketing cookies are used to track visitors across websites to show relevant offers.',a.mkt === '1',false]];
+    const det = items.map(([h, p, on, dis]) => `      <div class="cookie__item${dis ? ' is-disabled' : ''}">\n        <div class="cookie__head"><h4>${h}</h4>${sw(on, dis)}</div>\n        <p>${p}</p>\n      </div>`).join('\n');
+    const body = `    <div class="cookie__panel" role="tabpanel" aria-label="Details"${a.tab === 'details' ? '' : ' hidden'}>\n${det}\n    </div>\n    <div class="cookie__panel" role="tabpanel" aria-label="About"${a.tab === 'about' ? '' : ' hidden'}>\n` + '    <div class="cookie__item">\n      <h4>About cookies</h4>\n      <p>Cookies are small text files that websites store on your device. We use them to keep the site working and, with your consent, to understand how it is used. Read more in our <a href="#">Privacy Policy</a>.</p>\n    </div>\n    </div>';
+    const h = `<div class="cookie" role="dialog" aria-label="Cookie preferences">\n  <div class="cookie__tabs" role="tablist">\n    <button class="cookie__tab" role="tab" aria-selected="${a.tab === 'details'}">Details</button>\n    <button class="cookie__tab" role="tab" aria-selected="${a.tab === 'about'}">About</button>\n  </div>\n  <div class="cookie__body">\n${body}\n  </div>\n  <div class="cookie__actions">\n    <button class="cookie-btn cookie-btn--primary">Reject optional cookies</button>\n    <button class="cookie-btn cookie-btn--primary">Accept all cookies</button>\n  </div>\n</div>`;
+    return {view: h, code: `${h}\n\n${COOKIE_JS}`}; },
+  on: (stage, api) => {
+    stage.addEventListener('click', e => { const t = e.target.closest('.cookie__tab'); if (t) { const v = t.textContent.trim().toLowerCase(); if (v !== api.args().tab) api.set('tab', v); return; }
+      const b = e.target.closest('.cookie-btn'); if (b) note(stage, b.textContent.trim() + ': saves the choice and closes the dialog.'); }, {signal: api.signal});
+    const fade = () => { const b = stage.querySelector('.cookie__body'); if (b) b.classList.toggle('is-end', b.scrollTop + b.clientHeight >= b.scrollHeight - 2); };
+    fade(); new MutationObserver(fade).observe(stage, {childList: true});
+    stage.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('cookie__body')) fade(); }, {capture: true, signal: api.signal});
+    stage.addEventListener('change', e => { const it = e.target.matches('.switch__input') && e.target.closest('.cookie__item'); if (!it) return;
+      const k = {Preference:'pref', Performance:'perf', Marketing:'mkt'}[it.querySelector('h4').textContent.trim()]; if (k) api.quiet(k, e.target.checked ? '1' : '0'); }, {signal: api.signal});
+  },
+  docs: () => `<h2>div.cookieContentWrapper</h2><p>Cookie preferences dialog with two tabs. Details lists cookie categories, each with a switch the user can toggle (Marketing included). A soft fade at the bottom shows there is more to scroll and disappears once the list reaches the end. The About text here is sample copy.</p>
+   <table class="spec"><tr><td>Size</td><td>610 × 561</td></tr><tr><td>Surface</td><td>White, radius 24, Drop Shadow/2 (0 2 4 #2727271A) + soft outer shadow</td></tr><tr><td>Tabs</td><td>Active SemiBold 14 Blue/500 + 2px underline · Inactive Regular 14 Gray/800</td></tr><tr><td>Body</td><td>Headings SemiBold 14/140% · copy Regular 14/140% Blue/950 · links Blue/500</td></tr><tr><td>Controls</td><td>switch Medium per category · cookie dialog buttons</td></tr></table>`},
+
+ {id:'footer', grp:'Layout', name:'Footer', bg:'#000305', wide:true, css:['base','d','c:footer'],
+  args:[{k:'bp',l:'Breakpoint',d:'Mobile = .footer--compact (media query below 834px)',t:'seg',o:[['desktop','Desktop'],['mobile','Mobile']],v:'desktop'},
+        {k:'open',l:'Site Map',d:'accordion.hex open or collapsed',t:'seg',o:[['0','Collapsed'],['1','Open']],v:'0'}],
+  render: a => { const h = logo => `<footer class="footer${a.bp === 'mobile' ? ' footer--compact' : ''}">\n  ${logo}\n  ${ACC(a.open === '1')}\n  <div class="footer__bottom">\n    <p style="margin:0">© 2024 Delbros Group. A Century of Excellence in Global Logistics.</p>\n    <ul class="footer__links">\n      <li><a href="#">Privacy Policy</a></li>\n      <li><a href="#">Terms of Service</a></li>\n      <li><a href="#">Compliance</a></li>\n    </ul>\n  </div>\n</footer>`;
+    return {view: `<div class="demo-wide">${h(LOGO('#ffffff', 'footer__logo'))}</div>`, code: h(LOGO_CODE('footer__logo'))}; },
+  docs: () => `<h2>footer</h2><p>Dark global footer: logo, the hex Site Map accordion, copyright and legal links. The accordion styles come from <code>delbros-hex.css</code> (.accordion--hex).</p>
+   <table class="spec"><tr><td>Size</td><td>Desktop 1330 × 404 · Mobile 390 × 544</td></tr><tr><td>Padding</td><td>Desktop 72 88 · Mobile 72 16 · gap 16</td></tr><tr><td>Background</td><td>Blue/950 #000305</td></tr><tr><td>Type</td><td>Accordion label 16/140% · legal and links 14/140% · White</td></tr><tr><td>Content flag</td><td>"A Century of Excellence" vs "80 years" wording still to confirm</td></tr></table>`},
+
+ {id:'indicator', grp:'Layout', name:'Indicator', bg:'#01467d', css:['c:indicator'],
+  args:[{k:'v',l:'Variant',d:'.indicator--left or --right',t:'seg',o:[['left','Left'],['right','Right']],v:'left'}],
+  render: a => { const h = `<svg class="indicator indicator--${a.v}" viewBox="0 0 138 104" aria-hidden="true"><path d="M1 52h36M37 52L87 2l50 50-50 50z" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+    return {view: h, code: h}; },
+  docs: () => `<h2>div.indicator</h2><p>Decorative marker (a line leading into a diamond) used to point at content in scroll sections. The right variant is the left one mirrored.</p>
+   <table class="spec"><tr><td>Size</td><td>138 × 104</td></tr><tr><td>Stroke</td><td>2px White</td></tr><tr><td>Variants</td><td>.indicator--left · .indicator--right (scaleX(-1))</td></tr><tr><td>A11y</td><td>Decorative: aria-hidden</td></tr></table>`},
+
+ {id:'avatar', grp:'Layout', name:'Avatar', bg:'#000305', css:['c:avatar'],
+  args:[{k:'ph',l:'Avatar',d:'Silhouette placeholder or photo',t:'seg',o:[['1','Placeholder'],['0','Photo']],v:'1'},
+        {k:'w',l:'Size',d:'Width in px',t:'range',min:120,max:272,v:272}],
+  render: a => { const inner = a.ph === '1' ? '<svg class="avatar__placeholder" viewBox="0 0 272 272" aria-hidden="true"><circle cx="136" cy="104" r="49" fill="currentColor"/><ellipse cx="136" cy="272" rx="138" ry="80" fill="currentColor"/></svg>' : '<img src="person.jpg" alt="Name Surname">';
+    return {view: `<div class="avatar" style="width:${a.w}px">${a.ph === '1' ? inner : '<div class="demo-img" style="width:100%;height:100%"></div>'}</div>`, code: `<div class="avatar">\n  ${inner}\n</div>`}; },
+  docs: () => `<h2>Avatar</h2><p>Chamfered portrait frame for people (Our People, leadership). Without a photo it shows the silhouette placeholder.</p>
+   <table class="spec"><tr><td>Size</td><td>272 × 272</td></tr><tr><td>Shape</td><td>28px chamfer (same method as the hex cards)</td></tr><tr><td>Placeholder</td><td>Gray/500 #43474F ground, mint #89FFDD silhouette (Figma placeholder colour, not a token)</td></tr><tr><td>Photo</td><td>img, object-fit cover</td></tr></table>`},
+
+ {id:'ratio', grp:'Layout', name:'Aspect ratio', bg:'#f3f5f9', css:['c:ratio'],
+  args:[{k:'r',l:'Ratio',d:'Fixed Aspect Ratio Spacer options',t:'select',o:[['1x1','1:1'],['5x4','5:4'],['4x3','4:3'],['7x5','7:5'],['3x2','3:2'],['16x10','16:10'],['golden','Golden'],['5x3','5:3'],['16x9','16:9'],['2x1','2:1'],['21x9','21:9']],v:'16x9'},
+        {k:'o',l:'Orientation',d:'Portrait flips the ratio',t:'seg',o:[['l','Landscape'],['p','Portrait']],v:'l'},
+        {k:'w',l:'Width',d:'Box width in px',t:'range',min:120,max:600,v:360}],
+  render: a => { const cls = `ratio ratio-${a.r}${a.o === 'p' ? ' ratio--portrait' : ''}`;
+    return {view: `<div class="${cls} demo-img" style="width:${a.w}px"></div>`, code: `<div class="${cls}">\n  <img src="photo.jpg" alt="">\n</div>`}; },
+  docs: () => `<h2>Fixed Aspect Ratio Spacer</h2><p>In Figma this invisible helper locks image boxes to a ratio. In code use CSS <code>aspect-ratio</code>, never fixed heights, so images keep their shape at every width.</p>
+   <table class="spec"><tr><td>Ratios</td><td>1:1, 5:4, 4:3, 7:5, 3:2, 16:10, Golden, 5:3, 16:9, 2:1, 21:9</td></tr><tr><td>Orientation</td><td>Landscape · Portrait (.ratio--portrait)</td></tr><tr><td>Figma base</td><td>64px wide (Golden 128)</td></tr></table>`}
+];
+
+/* regroup the original hex stories and merge */
+const RENAME = {overview:['Foundations','Hex shape system'], 'card-hex':['Cards'], 'card-variants':['Cards'], 'bu-card':['Cards'], accordion:['Layout','Hex accordion'], 'bu-container':['Layout'], 'btn-hex':['Buttons & controls'], 'btn-icon':['Buttons & controls']};
+S.forEach(s => { const r = RENAME[s.id]; if (r) { s.grp = r[0]; if (r[1]) s.name = r[1]; } });
+const ORDER = ['colors','typography','overview','navbar','nav-link','mega-menu','nav-mobile','subnav','search','card-hex','card-variants','bu-card','card-body','btn-hex','btn-icon','cookie-btn','switch','footer','accordion','bu-container','indicator','avatar','ratio','cookie'];
+const ALL = [...S, ...S2];
+S.length = 0; ORDER.forEach(id => { const s = ALL.find(x => x.id === id); if (s) S.push(s); });
+/* viewport buttons: only on components that change per breakpoint; each width sets the matching variant */
+const D = {bp:'desktop'}, M = {bp:'mobile'};
+const VP = {typography:{0:D,834:D,390:M}, navbar:{0:D,834:D,390:M}, footer:{0:D,834:D,390:M}, 'bu-container':{0:D,834:D,390:M},
+  'bu-card':{0:D,834:M,390:M}, search:{0:D,834:{bp:'compact'},390:{bp:'compact'}}};
+S.forEach(st => { if (VP[st.id]) st.vp = VP[st.id]; });
+CSS.__sec = SEC;
+
+const $ = id => document.getElementById(id);
+let cur = S[0], args = {}, bg = null;
+
+function nav(q) {
+  q = (q || '').toLowerCase();
+  const groups = [...new Set(S.map(s => s.grp))];
+  const html = groups.map(g => {
+    const items = S.filter(s => s.grp === g && (!q || (s.name + ' ' + g).toLowerCase().includes(q)));
+    if (!items.length) return '';
+    const op = q || innerWidth >= 900 || items.some(s => s.id === cur.id);
+    return `<details${op ? ' open' : ''}><summary><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${g}</span></summary>${items.map(s => `<a href="#${s.id}" data-id="${s.id}" aria-current="${s.id === cur.id}">${s.name}</a>`).join('')}</details>`;
+  }).join('');
+  $('nav').innerHTML = html || '<p class="none">No components match.</p>';
+}
+function hl(code, lang) {
+  let h = esc(code);
+  if (lang === 'css') h = h.replace(/(\/\*[\s\S]*?\*\/)/g, m => m.split('\n').map(x => `<span class="c-com">${x}</span>`).join('\n'))
+    .replace(/^(\s*)(--?[a-z-]+|[a-z-]+)(?=:)/gm, '$1<span class="c-prop">$2</span>')
+    .replace(/^([.@:\[][^{\n]*?)(?=\s*\{)/gm, '<span class="c-sel">$1</span>');
+  else h = h.replace(/(&lt;\/?)([a-z0-9]+)/g, '$1<span class="c-tag">$2</span>').replace(/ ([a-z-]+)=(&quot;[^&]*?&quot;)/g, ' <span class="c-attr">$1</span>=<span class="c-str">$2</span>');
+  return h.split('\n').map(l => `<span class="l">${l || ' '}</span>`).join('');
+}
+const cssFor = s => s.css.map(k => k.startsWith('c:') ? SEC(k.slice(2)) : CSS[k]).join('\n\n');
+
+function renderDocs() {
+  const tmp = document.createElement('div'); tmp.innerHTML = cur.docs();
+  const spec = tmp.querySelector('.spec');
+  let side = '';
+  if (spec) { side = '<h3>Specs</h3>' + spec.outerHTML; spec.remove(); }
+  else { const tk = tmp.querySelector('.toks'); if (tk) { const h = tk.previousElementSibling; if (h && h.tagName === 'H3') h.remove(); side = '<h3>Cut tokens</h3>' + tk.outerHTML; tk.remove(); } }
+  const p = tmp.querySelector('p'); $('lede').textContent = p ? p.textContent : '';
+  $('intro').innerHTML = tmp.innerHTML; $('specs').innerHTML = side; $('specs').hidden = !side;
+}
+function renderCtl() {
+  $('ctl').innerHTML = cur.args.length ? `<table class="ctl"><thead><tr><th>Name</th><th>Description</th><th>Default</th><th>Control</th></tr></thead><tbody>${cur.args.map(c => {
+    const dl = c.o ? ((c.o.find(o => o[0] === c.v) || [c.v, c.v])[1]) : (c.t === 'range' ? c.v + 'px' : c.v);
+    let ctl = '';
+    if (c.t === 'seg') ctl = `<div class="seg">${c.o.map(([v,l]) => `<button data-k="${c.k}" data-v="${v}" aria-pressed="${args[c.k]===v}">${l}</button>`).join('')}</div>`;
+    if (c.t === 'select') ctl = `<select data-k="${c.k}" aria-label="${c.l}">${c.o.map(([v,l]) => `<option value="${v}"${args[c.k]===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+    if (c.t === 'range') ctl = `<input type="range" data-k="${c.k}" min="${c.min}" max="${c.max}" value="${args[c.k]}" aria-label="${c.l}"><output>${args[c.k]}px</output>`;
+    if (c.t === 'text') ctl = `<input type="text" data-k="${c.k}" value="${esc(args[c.k])}" aria-label="${c.l}">`;
+    return `<tr data-row="${c.k}"${args[c.k] !== c.v ? ' class="chg"' : ''}><td>${c.l}</td><td>${c.d}</td><td class="def">${esc(String(dl))}</td><td>${ctl}</td></tr>`; }).join('')}</tbody></table>`
+    : '<p class="empty">This page has no controls. Pick a component in the sidebar to try one.</p>';
+}
+const ro = new ResizeObserver(() => measure());
+function measure() {
+  const el = $('stage').firstElementChild; if (!el) { $('meter').textContent = ''; return; }
+  ro.disconnect(); ro.observe(el);
+  const r = el.getBoundingClientRect(), cs = getComputedStyle(el), c = cs.getPropertyValue('--cut').trim(), on = cs.getPropertyValue('--cut-on').trim();
+  $('meter').textContent = `${Math.round(r.width)} × ${Math.round(r.height)} px${c && c !== '0px' ? ` · --cut ${c}` : ''}${cur.id === 'btn-hex' && on ? ` · point ${on}` : ''}`;
+}
+function renderLive() {
+  const out = cur.render(args);
+  $('stage').innerHTML = out.view; $('html').innerHTML = hl(out.code, 'html'); measure();
+}
+function setBg(c) { bg = c; $('canvas').style.background = c; document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === c)); }
+function go() {
+  cur = S.find(s => s.id === location.hash.slice(1)) || S[0];
+  args = Object.fromEntries(cur.args.map(a => [a.k, a.v]));
+  nav($('filter').value);
+  $('ttl').textContent = cur.name; $('grp').textContent = cur.grp;
+  $('vpg').hidden = !cur.vp; curVp = 0;
+  $('cssh').textContent = 'css · ' + cur.css.map(k => (({tokens:'hex tokens',base:'chamfer base',a:'1a',b:'1b',c:'1c',d:'1d',e:'1e',btn:'button',icon:'icon button'}[k] || k.replace('c:','')))).join(' + ');
+  $('css').innerHTML = hl(cssFor(cur), 'css');
+  setBg(cur.bgFor ? cur.bgFor(args) : cur.bg);
+  renderDocs(); renderCtl(); renderLive(); setVp(vpForArgs(), true);
+  if (live) live.abort(); live = new AbortController();
+  if (cur.on) cur.on($('stage'), {args: () => args, set: (k, v) => { setArg(k, v); ctlSync(k, v); }, quiet, signal: live.signal});
+}
+let live = null;
+/* keep the Controls table in step when the preview itself changes a value */
+function ctlSync(k, v) {
+  const row = document.querySelector(`tr[data-row="${k}"]`), def = cur.args.find(a => a.k === k); if (!row) return;
+  row.classList.toggle('chg', def && v !== def.v);
+  row.querySelectorAll('button[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
+  const f = row.querySelector('select[data-k],input[data-k]'); if (f && f !== document.activeElement) f.value = v;
+}
+/* the preview changed its own DOM: update args, controls and the HTML tab without re-rendering */
+function quiet(k, v) {
+  if (args[k] === v) return; args[k] = v; ctlSync(k, v);
+  $('html').innerHTML = hl(cur.render(args).code, 'html');
+}
+function setArg(k, v) {
+  const prev = cur.bgFor ? cur.bgFor(args) : null;
+  args[k] = v; renderLive();
+  if (cur.vp && Object.values(cur.vp).some(m => k in m)) { const w = vpForArgs(); if (w !== curVp) setVp(w, true); }
+  const row = document.querySelector(`tr[data-row="${k}"]`), def = cur.args.find(a => a.k === k);
+  if (row && def) row.classList.toggle('chg', v !== def.v);
+  if (cur.bgFor && bg === prev) setBg(cur.bgFor(args));
+}
+$('ctl').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  setArg(b.dataset.k, b.dataset.v); b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+$('ctl').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const v = e.target.type === 'range' ? +e.target.value : e.target.value;
+  if (e.target.type === 'range') e.target.nextElementSibling.textContent = v + 'px';
+  setArg(k, v);
+});
+document.addEventListener('click', e => {
+  const cp = e.target.closest('[data-copy]'); if (!cp) return;
+  const css = cp.dataset.copy === 'css';
+  copy(css ? cssFor(cur) : cur.render(args).code, css ? 'CSS copied' : 'HTML copied');
+});
+$('filter').addEventListener('input', e => nav(e.target.value));
+document.querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => setBg(b.dataset.bg)));
+$('copyAll').addEventListener('click', () => copy(SRC + '\n\n' + CSRC, 'delbros-hex.css + delbros-components.css copied'));
+function copy(text, msg) {
+  const done = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(copy.t); copy.t = setTimeout(() => t.classList.remove('on'), 1600); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done(msg), () => done('Copy blocked here; select the code and copy it manually'));
+  else done('Copy blocked here; select the code and copy it manually');
+}
+let tab = 'controls';
+function setTab(n) { tab = n; document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === n)); document.querySelectorAll('.pane').forEach(p => p.hidden = p.dataset.pane !== n); $('copyTab').hidden = !(n === 'html' || n === 'css'); }
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('copyTab').addEventListener('click', () => copy(tab === 'css' ? cssFor(cur) : cur.render(args).code, tab === 'css' ? 'CSS copied' : 'HTML copied'));
+let curVp = 0;
+/* the viewport that matches the current args (keeps the current one when it still matches) */
+function vpForArgs() { if (!cur.vp) return 0; for (const w of [curVp, 0, 390, 834]) { const m = cur.vp[w]; if (m && Object.keys(m).every(k => args[k] === m[k])) return w; } return curVp; }
+function setVp(w, fromArgs) {
+  curVp = w;
+  if (cur.vp && !fromArgs) { const m = cur.vp[w] || {}; Object.keys(m).forEach(k => { if (args[k] !== m[k]) { args[k] = m[k]; ctlSync(k, m[k]); } }); renderLive(); }
+  const s = $('stage'); s.style.maxWidth = w ? w + 'px' : ''; s.classList.toggle('vp', !!w); document.querySelectorAll('[data-vp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.vp === w)); measure(); }
+document.querySelectorAll('[data-vp]').forEach(b => b.addEventListener('click', () => setVp(+b.dataset.vp)));
+$('reset').addEventListener('click', () => { args = Object.fromEntries(cur.args.map(a => [a.k, a.v])); setBg(cur.bgFor ? cur.bgFor(args) : cur.bg); renderCtl(); renderLive(); setVp(vpForArgs(), true); });
+/* links inside the preview never navigate */
+$('canvas').addEventListener('click', e => { const a = e.target.closest('a'); if (a) e.preventDefault(); });
+$('canvas').addEventListener('submit', e => e.preventDefault());
+setTab('controls');
+/* docked addons panel: fixed to the bottom, resizable, collapsible */
+const AD = $('addons');
+let ah = 160;   /* always 160px on load; dragging resizes for this visit only */
+function place() {
+  document.documentElement.style.setProperty('--hh', document.querySelector('.top').offsetHeight + 'px');
+  const r = document.querySelector('.sb').getBoundingClientRect();
+  const mob = innerWidth < 900;
+  document.documentElement.style.setProperty('--al', (mob ? 0 : r.left) + 'px');
+  document.documentElement.style.setProperty('--aw', (mob ? innerWidth : r.width) + 'px');
+  const max = innerHeight - 120, h = AD.classList.contains('folded') ? 61 : Math.max(120, Math.min(ah, max));
+  document.documentElement.style.setProperty('--ah', h + 'px');
+}
+const ro2 = new ResizeObserver(place); ro2.observe(document.body); addEventListener('resize', place);
+$('grip').addEventListener('pointerdown', e => {
+  e.preventDefault(); AD.classList.remove('folded'); $('fold').setAttribute('aria-expanded', 'true');
+  const move = ev => { ah = innerHeight - ev.clientY; place(); };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
+$('grip').addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); ah += e.key === 'ArrowUp' ? 24 : -24; place(); } });
+$('fold').addEventListener('click', () => { const f = AD.classList.toggle('folded'); $('fold').setAttribute('aria-expanded', String(!f)); $('fold').setAttribute('aria-label', f ? 'Expand panel' : 'Collapse panel'); place(); });
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (AD.classList.contains('folded')) $('fold').click(); }));
+place();
+window.addEventListener('hashchange', go);
+go();
+}
+</script>
+</body>
+</html>

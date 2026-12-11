@@ -1,0 +1,311 @@
+/* =====================================================================
+   Delbros Flow v3 · Hex shape system
+   Source: Figma "Delbros Website 2026" › 02 · Components
+   ---------------------------------------------------------------------
+   WHY THIS WORKS
+   Every corner is cut with a FIXED px value (--cut), never a %.
+   The shape is drawn with clip-path: polygon() + calc(100% - var(--cut)),
+   so when content makes the element taller or wider, only the straight
+   edges grow. The 45° corner cuts (and the button points) stay identical.
+   Borders are a separate "ring" layer (polygon with evenodd + an inner
+   path offset by the border width), so the stroke follows the cut corners
+   instead of being clipped off, and the inside stays transparent.
+   Support: clip-path polygon (evenodd) — all evergreen browsers.
+   ===================================================================== */
+
+/* Lets --cut animate (rectangle → hex on the button). Optional:
+   browsers without @property simply switch shape without the tween. */
+@property --cut {
+  syntax: "<length>";
+  inherits: true;   /* pseudo-element rings read the parent value */
+  initial-value: 0px;
+}
+
+:root {
+  /* Brand tokens (Figma variables) */
+  --blue-950: #000305;
+  --blue-800: #011321;
+  --blue-700: #022c4e;
+  --blue-600: #01467d;
+  --blue-500: #005fab;
+  --blue-200: #36a4ff;
+  --gray-100: #98a0b2;
+  --white: #ffffff;
+
+  /* Corner-cut tokens (45° chamfer, px). Figma frames were scaled, so their
+     corners drift (e.g. 25×18 vs 26×26); these normalise them. */
+  --cut-xs: 16px;  /* xs-mobile BU cards (235px)            */
+  --cut-sm: 20px;  /* mobile BU sub-page hero cards           */
+  --cut-acc: 24px; /* accordion.hex (footer)                  */
+  --cut-md: 28px;  /* card--hex, card--hex-vert-md, mobile BU */
+  --cut-lg: 36px;  /* card--hex-vert-lg, card--hex-horz-*     */
+  --cut-xl: 40px;  /* card--hex-filled desktop (583px)        */
+  --cut-2xl: 64px; /* BU sub-page floating container (1241px) */
+}
+
+/* ---------------------------------------------------------------------
+   1. CHAMFER (8-point "hex" with cut corners)
+   Used by: .card--hex, .card--hex-vert-*, .card--hex-horz-*,
+            .card--hex-filled, .accordion--hex, .hex-container
+   --------------------------------------------------------------------- */
+.hex, .btn--hex, .btn--hex-icon { box-sizing: border-box; }
+
+.hex {
+  --cut: var(--cut-md);
+  --bw: 2px;                       /* border width; 0px = no border      */
+  --hex-fill: transparent;         /* background inside the shape        */
+  --hex-stroke: var(--white);      /* border colour                      */
+  --k: calc(var(--bw) * 0.4142);   /* bw·tan(22.5°): keeps stroke even on the 45° cut */
+
+  position: relative;
+  isolation: isolate;
+  background: var(--hex-fill);
+  clip-path: polygon(
+    var(--cut) 0, calc(100% - var(--cut)) 0,
+    100% var(--cut), 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%,
+    0 calc(100% - var(--cut)), 0 var(--cut)
+  );
+}
+
+/* Border ring: outer path, then inner path inset by --bw (evenodd = hole) */
+.hex::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--hex-stroke);
+  clip-path: polygon(evenodd,
+    /* outer */
+    var(--cut) 0, calc(100% - var(--cut)) 0,
+    100% var(--cut), 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%,
+    0 calc(100% - var(--cut)), 0 var(--cut), var(--cut) 0,
+    /* inner */
+    calc(var(--cut) + var(--k)) var(--bw),
+    calc(var(--bw)) calc(var(--cut) + var(--k)),
+    calc(var(--bw)) calc(100% - var(--cut) - var(--k)),
+    calc(var(--cut) + var(--k)) calc(100% - var(--bw)),
+    calc(100% - var(--cut) - var(--k)) calc(100% - var(--bw)),
+    calc(100% - var(--bw)) calc(100% - var(--cut) - var(--k)),
+    calc(100% - var(--bw)) calc(var(--cut) + var(--k)),
+    calc(100% - var(--cut) - var(--k)) var(--bw),
+    calc(var(--cut) + var(--k)) var(--bw)
+  );
+}
+
+/* Media inside a hex (image / video) fills and is clipped by the parent */
+.hex > .hex__media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Overlay for hover tints / gradients */
+.hex > .hex__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transition: opacity .3s ease, background .3s ease;
+}
+.hex > .hex__body { position: relative; z-index: 1; }
+
+/* RULE: keep padding >= --cut so text never runs into a cut corner. */
+
+/* ---- 1a. Image hex card (card.card--hex) ---------------------------- */
+.card--hex {
+  --cut: var(--cut-md);            /* 28px */
+  --bw: 1.5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 334px;
+  padding: 32px;
+  color: var(--white);
+}
+.card--hex .hex__overlay { background: linear-gradient(0deg, var(--blue-950) 0%, rgba(0,3,5,0) 100%); }
+.card--hex:hover .hex__overlay,
+.card--hex:focus-within .hex__overlay { background: linear-gradient(0deg, var(--blue-800) 0%, rgba(0,95,171,.10) 100%); }
+
+/* ---- 1b. Card variants (card › .card--hex-vert / -horz) ------------- */
+.card--hex-vert-md { --cut: var(--cut-md); --bw: 2px; padding: 64px; }
+.card--hex-vert-lg { --cut: var(--cut-lg); --bw: 2px; padding: 64px; }
+.card--hex-horz-sm,
+.card--hex-horz-md { --cut: var(--cut-lg); --bw: 2px; padding: 48px; }
+[class*="card--hex-vert"] .hex__overlay,
+[class*="card--hex-horz"] .hex__overlay { background: #042540; opacity: 0; }
+[class*="card--hex-vert"]:hover .hex__overlay,
+[class*="card--hex-horz"]:hover .hex__overlay { opacity: .8; }
+
+/* ---- 1c. Business-unit filled card (card.card--hex-filled) ---------- */
+.card--hex-filled {
+  --cut: var(--cut-md);            /* mobile 358px                       */
+  --bw: 2px;
+  --hex-fill: var(--bu-color, var(--blue-500));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px;
+  color: var(--white);
+}
+.card--hex-filled .card__title { font: 700 28px/1.3 "Work Sans", sans-serif; margin: 0; }
+@media (max-width: 389px) {
+  .card--hex-filled { --cut: var(--cut-xs); padding: 20px; }
+  .card--hex-filled .card__title { font-size: 20px; }
+}
+@media (min-width: 1330px) {
+  .card--hex-filled { --cut: var(--cut-xl); padding: 48px; }
+  .card--hex-filled .card__title { font-size: 44px; }
+}
+/* BU hover colour per type (sampled from Figma renders; confirm in Figma) */
+.card--hex-filled[data-bu="logi-transpo"] { --bu-color: #005fab; }
+.card--hex-filled[data-bu="agriculture"]  { --bu-color: #8ce2d0; }
+.card--hex-filled[data-bu="climate"]      { --bu-color: #00936d; }
+.card--hex-filled[data-bu="technology"]   { --bu-color: #41b6e6; }
+.card--hex-filled[data-bu="investment"]   { --bu-color: #8986d2; }
+.card--hex-filled[data-bu="real-estate"]  { --bu-color: #2ad1c9; }
+
+/* ---- 1d. Footer accordion (accordion.hex) --------------------------- */
+.accordion--hex {
+  --cut: var(--cut-acc);           /* 24px, same when collapsed or open  */
+  --bw: 1.5px;
+  padding: 36px 32px;
+  color: var(--white);
+}
+.accordion--hex > summary {
+  display: flex; justify-content: space-between; align-items: center;
+  list-style: none; cursor: pointer;
+  font: 400 16px/1.4 "Work Sans", sans-serif;
+}
+.accordion--hex > summary::-webkit-details-marker { display: none; }
+.accordion--hex .accordion__caret { width: 20px; height: 20px; transition: transform .25s; }
+.accordion--hex[open] .accordion__caret { transform: rotate(180deg); }
+.accordion--hex .accordion__panel {
+  display: grid; gap: 24px; padding-top: 16px;
+  font: 400 14px/1.4 "Work Sans", sans-serif;
+}
+
+/* ---- 1e. BU sub-page floating container (.card__body--float) -------- */
+.hex-container {
+  --cut: var(--cut-2xl);           /* 64px desktop                       */
+  --bw: 0px;                       /* filled, no stroke                  */
+  --hex-fill: var(--white);
+  padding: 64px;                   /* content 1117px inside 1241px       */
+  color: var(--blue-950);
+}
+@media (max-width: 833px) {
+  .hex-container { --cut: var(--cut-sm); padding: 32px 20px; }
+}
+
+/* ---------------------------------------------------------------------
+   2. POINTED HEX BUTTON (.btn--hex)
+   Default = rectangle outline. Hover/Active = hex with side points.
+   Height is fixed per size, width follows the label; the side points use
+   a fixed px depth, so long labels never stretch the angle.
+   --------------------------------------------------------------------- */
+.btn--hex {
+  --cut: 0px;                      /* 0 = rectangle (Default)            */
+  --cut-on: 14px;                  /* point depth on hover/active        */
+  --bw: 1px;
+  --btn-fg: var(--blue-950);
+  --btn-bg: transparent;
+  --btn-stroke: var(--blue-950);
+
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 57px;
+  padding: 0 24px;
+  white-space: nowrap;             /* keep one line = fixed height      */
+  border: 0;
+  cursor: pointer;
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  font: 400 18px/1.4 "Work Sans", sans-serif;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%,
+                     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  transition: --cut .25s ease, background-color .25s ease, color .25s ease;
+}
+/* ring: inner offsets = bw/cos(a) at the points, bw·(1/cos a − tan a) at the corners
+   (a ≈ 27–34° for these sizes → 1.15 and 0.6) */
+.btn--hex::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--btn-stroke);
+  clip-path: polygon(evenodd,
+    var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%,
+    calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%, var(--cut) 0,
+    calc(var(--cut) + var(--bw) * 0.6) var(--bw),
+    calc(var(--bw) * 1.15) 50%,
+    calc(var(--cut) + var(--bw) * 0.6) calc(100% - var(--bw)),
+    calc(100% - var(--cut) - var(--bw) * 0.6) calc(100% - var(--bw)),
+    calc(100% - var(--bw) * 1.15) 50%,
+    calc(100% - var(--cut) - var(--bw) * 0.6) var(--bw),
+    calc(var(--cut) + var(--bw) * 0.6) var(--bw)
+  );
+}
+/* Variants (declared before states so states win) */
+.btn--hex.btn--filled   { --btn-bg: var(--white); }
+.btn--hex.btn--inverted { --btn-fg: var(--white); --btn-stroke: var(--white); }
+
+.btn--hex:hover,
+.btn--hex:focus-visible {
+  --cut: var(--cut-on);
+  --btn-bg: var(--blue-500);
+  --btn-fg: var(--white);
+  --btn-stroke: var(--white);
+  outline: none;
+}
+.btn--hex:active,
+.btn--hex.is-active {
+  --cut: var(--cut-on);
+  --btn-bg: var(--white);
+  --btn-fg: var(--blue-500);
+  --btn-stroke: var(--blue-500);
+}
+
+.btn--hex.btn--md { height: 46px; padding: 0 24px; font-size: 16px; --cut-on: 14px; }
+.btn--hex.btn--sm { height: 32px; padding: 0 16px; font-size: 14px; --cut-on: 11px; }
+
+/* ---------------------------------------------------------------------
+   3. HEX ICON BUTTON (pagination arrows, social links)
+   Regular pointy-top hexagon; square box so % points never distort.
+   --------------------------------------------------------------------- */
+.btn--hex-icon {
+  --size: 48px;                    /* 40px for social links              */
+  --bw: 1px;
+  --btn-stroke: var(--white);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--size);
+  aspect-ratio: 1;
+  color: var(--white);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.btn--hex-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--btn-stroke);
+  clip-path: polygon(evenodd,
+    50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 50% 0,
+    50% calc(var(--bw) * 1.12), calc(100% - var(--bw)) calc(25% + var(--bw) * .5),
+    calc(100% - var(--bw)) calc(75% - var(--bw) * .5), 50% calc(100% - var(--bw) * 1.12),
+    var(--bw) calc(75% - var(--bw) * .5), var(--bw) calc(25% + var(--bw) * .5),
+    50% calc(var(--bw) * 1.12));
+}
+.btn--hex-icon:hover { background: var(--blue-500); }
+.btn--hex-icon--sm { --size: 40px; }
